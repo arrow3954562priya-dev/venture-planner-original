@@ -1,0 +1,130 @@
+{
+  "app_name": "₹999 Small Business Launch Kit",
+  "archetype": "ORGANIC & EARTHY & HIGH PERFORMANCE PRO FUSION",
+  "theme": "Light & Dark Mode Switchable (Sophisticated Executive Slate & Warm Amber/Forest Sage)",
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Plus Jakarta Sans",
+    "rules": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-extrabold",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-bold",
+      "h3": "text-xl sm:text-2xl font-semibold",
+      "body": "text-base sm:text-lg leading-relaxed",
+      "labels": "text-xs font-bold uppercase tracking-[0.2em]"
+    }
+  },
+  "colors": {
+    "primary": "#1E3A8A",
+    "accent": "#059669",
+    "amber_warm": "#D97706",
+    "background_light": "#F8FAFC",
+    "background_dark": "#0F172A",
+    "card_bg_light": "#FFFFFF",
+    "card_bg_dark": "#1E293B",
+    "text_light": "#0F172A",
+    "text_dark": "#F8FAFC",
+    "muted": "#64748B",
+    "border": "#E2E8F0"
+  },
+  "grids": {
+    "mode": "Tetris & High Density Bento Grid",
+    "classes": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 p-6 sm:p-8"
+  },
+  "components": [
+    {
+      "name": "NavigationHeader",
+      "path": "frontend/src/components/NavigationHeader.jsx",
+      "description": "Sticky glassmorphism header with logo, kit items switcher, free demo badge, and 'Unlock ₹999 Kit' CTA button"
+    },
+    {
+      "name": "HeroSection",
+      "path": "frontend/src/components/HeroSection.jsx",
+      "description": "High-impact conversion hero with entrepreneur preview image, value props, and instant try demo action"
+    },
+    {
+      "name": "KitDashboard",
+      "path": "frontend/src/components/KitDashboard.jsx",
+      "description": "Central hub showing all 9 interactive tools with Locked/Unlocked status indicators, progress tracker, and demo mode switches"
+    },
+    {
+      "name": "BusinessIdeaValidationTool",
+      "path": "frontend/src/components/tools/BusinessIdeaValidationTool.jsx",
+      "description": "Interactive worksheet for scoring market demand, monetization potential, and startup viability"
+    },
+    {
+      "name": "PricingCalculatorTool",
+      "path": "frontend/src/components/tools/PricingCalculatorTool.jsx",
+      "description": "Interactive pricing calculator with cost-plus, value-based models, and margin projections"
+    },
+    {
+      "name": "CompetitorResearchTool",
+      "path": "frontend/src/components/tools/CompetitorResearchTool.jsx",
+      "description": "Competitor comparison matrix tracking features, pricing, strengths, and weaknesses"
+    },
+    {
+      "name": "CustomerQuestionnaireTool",
+      "path": "frontend/src/components/tools/CustomerQuestionnaireTool.jsx",
+      "description": "Customer discovery survey generator and pain-point interview guide builder"
+    },
+    {
+      "name": "BusinessPlanTemplateTool",
+      "path": "frontend/src/components/tools/BusinessPlanTemplateTool.jsx",
+      "description": "Structured executive summary, mission, value proposition, and operations planner"
+    },
+    {
+      "name": "MarketingPlanTool",
+      "path": "frontend/src/components/tools/MarketingPlanTool.jsx",
+      "description": "Omnichannel marketing strategy builder for social media, SEO, performance ads, and email"
+    },
+    {
+      "name": "LaunchChecklistTool",
+      "path": "frontend/src/components/tools/LaunchChecklistTool.jsx",
+      "description": "30-day chronological task manager with progress checkboxes and countdown timer"
+    },
+    {
+      "name": "WhatsAppSalesScriptsTool",
+      "path": "frontend/src/components/tools/WhatsAppSalesScriptsTool.jsx",
+      "description": "Copy-paste sales scripts for cold outreach, objection handling, and closing deals on WhatsApp"
+    },
+    {
+      "name": "ExcelFinancialTrackerTool",
+      "path": "frontend/src/components/tools/ExcelFinancialTrackerTool.jsx",
+      "description": "Interactive P&L, cash flow forecast, and break-even calculator preview with Excel/CSV download"
+    },
+    {
+      "name": "UnlockModal",
+      "path": "frontend/src/components/UnlockModal.jsx",
+      "description": "Checkout placeholder modal explaining ₹999 lifetime access, instant download + web access, and unlock action"
+    },
+    {
+      "name": "DownloadCenterModal",
+      "path": "frontend/src/components/DownloadCenterModal.jsx",
+      "description": "Center to download all 9 items as ZIP, PDFs, or Excel templates"
+    }
+  ],
+  "image_urls": [
+    {
+      "category": "hero_entrepreneur",
+      "url": "https://images.unsplash.com/photo-1557804506-669a67965ba0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwxfHxlbnRyZXByZW5ldXIlMjBzdGFydHVwJTIwYnVzaW5lc3MlMjBwbGFubmluZ3xlbnwwfHx8fDE3OTA0MzMzMDN8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Entrepreneur startup team planning around whiteboard and laptops"
+    },
+    {
+      "category": "business_planning",
+      "url": "https://images.unsplash.com/photo-1506784881475-0e408bbca849?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwzfHxlbnRyZXByZW5ldXIlMjBzdGFydHVwJTIwYnVzaW5lc3MlMjBwbGFubmluZ3xlbnwwfHx8fDE3OTA0MzMzMDN8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Detailed strategic business planning sketch and notes"
+    },
+    {
+      "category": "analytics_dashboard",
+      "url": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODh8MHwxfHNlYXJjaHwxfHxidXNpbmVzcyUyMGRhc2hib2FyZCUyMGFuYWx5dGljcyUyMGdyb3d0aHxlbnwwfHx8fDE3OTA0MzMzMDN8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Financial growth graphs and analytics on laptop screen"
+    }
+  ],
+  "universal_guidelines_for_main_agent": [
+    "Every interactive and key informational element MUST include a data-testid attribute.",
+    "Do not use complete transparent background in headers, overlays, or dropdowns. Use backdrop blur and solid tints.",
+    "Use generous spacing (p-6 to p-12) and avoid cramped layouts.",
+    "All nine kit items must be fully interactive in the demo or unlocked state.",
+    "Ensure both web-based interactive tools and downloadable templates are accessible.",
+    "Use Sonner for toast notifications."
+  ]
+}
