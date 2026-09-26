@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import "@/App.css";
 import "@/responsive.css";
 import { Toaster, toast } from "sonner";
@@ -27,6 +27,16 @@ function App() {
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
   const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
+
+  useEffect(() => {
+    fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace/${workspaceId}`)
+      .then((response) => response.json())
+      .then((workspace) => {
+        setValues(workspace.data?.values || {});
+        setDone(workspace.data?.done || []);
+      })
+      .catch(() => {});
+  }, [workspaceId]);
 
   const active = tools.find((tool) => tool.id === activeTool);
   const progress = Math.round((done.length / 30) * 100);
