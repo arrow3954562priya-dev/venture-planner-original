@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import "@/App.css";
+import "@/responsive.css";
 import { Toaster, toast } from "sonner";
 import { ArrowRight, BarChart3, BookOpen, Check, CheckCircle2, ChevronRight, CircleDollarSign, ClipboardList, Download, FileSpreadsheet, LockKeyhole, MessageCircle, Moon, Package, PenLine, Plus, Rocket, Search, Send, Sparkles, Sun, Target, Users, X, Zap } from "lucide-react";
 
@@ -25,10 +26,16 @@ function App() {
   const [dark, setDark] = useState(false);
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
+  const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
 
   const active = tools.find((tool) => tool.id === activeTool);
   const progress = Math.round((done.length / 30) * 100);
   const setValue = (key, value) => setValues((current) => ({ ...current, [key]: value }));
+  const saveWorkspace = async () => {
+    localStorage.setItem("launchkit-workspace", workspaceId);
+    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, data: { values, done } }) });
+    if (!response.ok) throw new Error("Workspace save failed");
+  };
   const download = (name, content) => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([content], { type: "text/plain" }));
@@ -62,21 +69,21 @@ function App() {
       </main>
       <footer className="footer section-wrap"><span>© 2025 Launchkit</span><span>Practical tools for imperfect beginnings.</span><span className="footer-mark">Made to move <span>→</span></span></footer>
 
-      {active && <ToolModal tool={active} values={values} setValue={setValue} done={done} setDone={setDone} onClose={() => setActiveTool(null)} onUnlock={() => setShowUnlock(true)} download={download} />}
+      {active && <ToolModal tool={active} values={values} setValue={setValue} done={done} setDone={setDone} onClose={() => setActiveTool(null)} onUnlock={() => setShowUnlock(true)} download={download} saveWorkspace={saveWorkspace} />}
       {showUnlock && <UnlockModal onClose={() => setShowUnlock(false)} onUnlock={() => { setUnlocked(true); setShowUnlock(false); toast.success("Demo unlocked — make it yours!"); }} />}
       {showDownloads && <DownloadModal onClose={() => setShowDownloads(false)} download={download} exportKit={exportKit} />}
     </div>
   );
 }
 
-function ToolModal({ tool, values, setValue, done, setDone, onClose, onUnlock, download }) {
+function ToolModal({ tool, values, setValue, done, setDone, onClose, onUnlock, download, saveWorkspace }) {
   const [calc, setCalc] = useState({ fixed: 15000, unit: 250, sales: 50, margin: 40 });
   const Icon = tool.icon;
   const result = Math.round((Number(calc.fixed) / Number(calc.sales || 1) + Number(calc.unit)) / (1 - Number(calc.margin || 0) / 100));
   const days = Array.from({ length: 30 }, (_, i) => `Day ${String(i + 1).padStart(2, "0")} — ${starterDays[i % starterDays.length]}`);
   return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><div className="modal-card tool-modal"><div className="modal-head"><div className="modal-title"><span className={`tool-icon color-${tool.color}`}><Icon size={20} /></span><div><span className="eyebrow">{tool.eyebrow}</span><h2>{tool.title}</h2></div></div><button className="icon-button" onClick={onClose} data-testid="close-tool-button"><X size={19} /></button></div><p className="modal-intro">{tool.description} Capture your thinking below — it saves in this workspace.</p>
     {tool.id === "checklist" ? <div className="day-list">{days.map((day, i) => <label className="day-row" key={day}><input type="checkbox" checked={done.includes(i + 10)} onChange={() => setDone((current) => current.includes(i + 10) ? current.filter((x) => x !== i + 10) : [...current, i + 10])} data-testid={`checklist-day-${i + 1}`} /><span className="check-circle">{done.includes(i + 10) && <Check size={12} />}</span><span>{day}</span></label>)}</div> : tool.id === "pricing" ? <div className="calc-layout"><div className="field-grid">{[["fixed", "Monthly fixed costs", "₹"], ["unit", "Cost to make one sale", "₹"], ["sales", "Target monthly sales", "#"], ["margin", "Desired profit margin", "%"]].map(([key, label, suffix]) => <label className="field" key={key}><span>{label}</span><div className="input-wrap"><b>{suffix}</b><input type="number" value={calc[key]} onChange={(e) => setCalc({ ...calc, [key]: e.target.value })} data-testid={`pricing-${key}-input`} /></div></label>)}</div><div className="result-card"><span>Suggested starting price</span><strong>₹{result.toLocaleString("en-IN")}</strong><small>per sale, with a {calc.margin}% margin</small><div className="result-bar"><i style={{ width: `${Math.min(result / 30, 95)}%` }} /></div></div></div> : <div className="field-stack">{tool.fields.map((field, i) => <label className="field" key={field}><span>{field}</span><textarea rows={i === 0 ? 2 : 3} placeholder="Start writing here..." value={values[`${tool.id}-${i}`] || ""} onChange={(e) => setValue(`${tool.id}-${i}`, e.target.value)} data-testid={`${tool.id}-field-${i}`} /></label>)}</div>}
-    <div className="modal-footer"><button className="text-button" onClick={() => download(`${tool.id}-notes.txt`, `${tool.title}\n\n${JSON.stringify(values, null, 2)}`)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button><button className="primary-button" onClick={() => { toast.success("Saved to your workspace"); onClose(); }} data-testid="save-tool-button">Save progress <Check size={16} /></button></div></div></div>;
+    <div className="modal-footer"><button className="text-button" onClick={() => download(`${tool.id}-notes.txt`, `${tool.title}\n\n${JSON.stringify(values, null, 2)}`)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button><button className="primary-button" onClick={async () => { try { await saveWorkspace(); toast.success("Saved to your workspace"); onClose(); } catch (error) { toast.error("Could not save yet — your notes remain on this screen"); } }} data-testid="save-tool-button">Save progress <Check size={16} /></button></div></div></div>;
 }
 
 function UnlockModal({ onClose, onUnlock }) { return <div className="modal-backdrop"><div className="modal-card unlock-modal"><button className="icon-button close-corner" onClick={onClose} data-testid="close-unlock-button"><X size={19} /></button><div className="unlock-symbol"><Package size={25} /></div><div className="eyebrow">THE COMPLETE WORKSPACE</div><h2>Ready to make it real?</h2><p>Unlock all nine tools, downloadable templates, and a calmer path from “I have an idea” to “I made my first sale.”</p><div className="price-line"><strong>₹999</strong><span>one-time<br />lifetime access</span></div><div className="unlock-benefits"><span><Check size={15} /> All 9 interactive tools</span><span><Check size={15} /> Excel, PDF & text downloads</span><span><Check size={15} /> Your progress saved in one place</span></div><button className="primary-button full" onClick={onUnlock} data-testid="confirm-unlock-button">Unlock the kit <ArrowRight size={17} /></button><small className="placeholder-note">Payment will be connected here later. This button unlocks the demo today.</small></div></div>; }

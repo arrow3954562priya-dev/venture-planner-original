@@ -1,0 +1,4 @@
+@media (max-width: 520px) {
+  .tool-card { min-height: 205px; }
+  .open-tool { position: static; margin-top: 20px; }
+}
