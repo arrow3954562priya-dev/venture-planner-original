@@ -5,20 +5,25 @@ Build a ₹999 “Small Business Launch Kit” containing an idea validation wor
 
 ## Product decisions
 - Delivered as an interactive React workspace plus starter downloadable files.
-- Visitors can use a free demo; later tools open through an Unlock ₹999 placeholder.
-- Payment is intentionally not connected yet.
-- Workspace progress is persisted through FastAPI + MongoDB using a browser workspace ID.
+- Visitors can use a free demo; the remaining tools open through the ₹999 Razorpay checkout.
+- Razorpay reads RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET from the backend environment only; the key ID is handed to the checkout by the order endpoint, never hardcoded.
+- Workspace progress (notes, checklist, unlocked entitlement) is persisted through FastAPI + MongoDB using a browser workspace ID.
 
 ## Implemented
-- Premium responsive Launchkit landing page with hero, value strip, tool grid, progress tracker, dark mode, and responsive mobile layout.
-- All nine tools are represented and interactive: editable worksheets, pricing math, 30-day checklist, and financial/download actions.
-- Unlock modal and download center with client-side starter file downloads.
-- Workspace POST/GET API at `/api/workspace` with MongoDB-safe response handling.
-- Save/reload hydration for notes and checklist state.
-- Verified with lint, production build, backend regression checks, and end-to-end UI checks.
+- In-app payment settings panel (2026-09-27): gear icon in header opens "Connect Razorpay" screen; keys are validated live against the Razorpay API on save, stored in the MongoDB settings collection, and never displayed again (masked preview only). Backend prefers RAZORPAY_KEY_ID/SECRET env vars when present, then falls back to saved settings. If checkout is attempted before keys exist, the settings panel opens automatically.
+- Award-level redesign (2026-09-27): kinetic masked line-by-line hero reveal, parallax spotlight photo frames, slow editorial marquee, aligned 12-column bento tool grid, animated grain overlay, outlined footer wordmark, framer-motion scroll reveals + micro-interactions, Lenis smooth scrolling, original SVG logo mark used as favicon, full dark mode.
+- Razorpay integration (2026-09-27): POST /api/payment/order creates a ₹999 (99900 paise, INR) order and records it in MongoDB; POST /api/payment/verify verifies the checkout signature (HMAC via Razorpay SDK) and sets unlocked=true on the workspace; all payment methods enabled (no method restrictions passed — UPI, QR, cards, net banking, wallets show per the Razorpay dashboard).
+- Post-payment success screen with the exact message "You're all set! Your launch kit is unlocked!"
+- Unlocked state hydrates on load; header badge switches FREE DEMO → FULL ACCESS; unlock buttons hide once owned.
+- All nine tools interactive: editable worksheets, pricing math, 30-day checklist, and download actions.
+- Workspace POST/GET API at /api/workspace with MongoDB-safe response handling.
+- Verified: signature-accept path unlocks + persists, bad signature returns 400, workspace roundtrip, full UI pass at 375/768/1366 px, dark mode, pricing calculator math.
+
+## KEYS NEEDED FROM USER
+- Razorpay keys never synced into this environment (confirmed via shell env, backend process env, .env files, and the deployer agent). Workaround shipped: the user enters keys in the app's Settings panel (gear icon), where they are validated live and stored server-side. A real ₹999 checkout can only be tested once the user enters their actual keys. Everything else in the payment chain is verified: settings save/reject paths, order endpoint, signature-accept unlock + persistence, bad-signature 400, settings auto-open on 503.
 
 ## Prioritized backlog
-- P0: Connect a real ₹999 checkout and unlock entitlement to the existing unlock flow.
+- P0: User enters real Razorpay keys in Settings → run a full test-mode payment (card 4111 1111 1111 1111).
 - P1: Generate true XLSX/PDF/CSV exports instead of starter text files.
 - P1: Add authenticated accounts so workspaces can be accessed across devices.
 - P2: Add richer financial charts and guided recommendations from completed answers.

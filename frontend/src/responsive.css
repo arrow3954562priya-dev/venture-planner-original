@@ -1,4 +1,43 @@
-@media (max-width: 520px) {
-  .tool-card { min-height: 205px; }
-  .open-tool { position: static; margin-top: 20px; }
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: 1fr; min-height: 0; padding: 64px 0 90px; gap: 60px; }
+  .hero-visual { max-width: 580px; }
+  .frame-back { display: none; }
+  .note-one { left: -10px; }
+  .note-two { right: -8px; }
+  .bento-grid > .tool-card { grid-column: span 6; }
+  .callout { grid-template-columns: 1fr; gap: 44px; padding: 52px 40px; }
+  .section-heading h2, .callout h2 { font-size: 36px; }
+}
+
+@media (max-width: 640px) {
+  .topbar { padding: 12px 16px; }
+  .topbar-right { gap: 8px; }
+  .demo-pill { display: none; }
+  .outline-button { padding: 9px 11px; }
+  .section-wrap { width: calc(100% - 36px); }
+  .hero { padding: 52px 0 70px; gap: 48px; }
+  .hero h1 { font-size: clamp(44px, 13vw, 58px); }
+  .hero-lede { font-size: 14px; }
+  .hero-actions { align-items: flex-start; flex-direction: column; }
+  .hero-proof { margin-top: 34px; }
+  .floating-note { padding: 9px 11px; font-size: 10px; }
+  .note-one { top: -16px; left: 6px; }
+  .note-two { bottom: -18px; right: 4px; }
+  .marquee { transform: none; padding: 15px 0; }
+  .marquee-item { font-size: 11px; gap: 24px; padding-right: 24px; }
+  .toolkit { padding: 70px 0 80px; }
+  .bento-grid > .tool-card { grid-column: span 12; min-height: 0; }
+  .section-heading { margin-bottom: 28px; }
+  .section-heading h2, .callout h2 { font-size: 31px; }
+  .heading-actions { width: 100%; justify-content: space-between; }
+  .callout { padding: 42px 24px; margin-bottom: 70px; border-radius: 18px; }
+  .footer-word { font-size: 17vw; }
+  .footer-row { flex-wrap: wrap; }
+  .footer-row span:nth-child(2) { display: none; }
+  .modal-card { padding: 26px 20px; }
+  .unlock-modal { padding: 36px 22px; }
+  .unlock-modal h2 { font-size: 27px; }
+  .field-grid { grid-template-columns: 1fr; }
+  .modal-footer { align-items: stretch; flex-direction: column-reverse; gap: 12px; }
+  .modal-footer .text-button { justify-content: center; }
 }

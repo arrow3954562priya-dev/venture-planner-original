@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import Lenis from "lenis";
 import "@/App.css";
 import "@/responsive.css";
 import { Toaster, toast } from "sonner";
-import { ArrowRight, BarChart3, BookOpen, Check, CheckCircle2, ChevronRight, CircleDollarSign, ClipboardList, Download, FileSpreadsheet, LockKeyhole, MessageCircle, Moon, Package, PenLine, Plus, Rocket, Search, Send, Sparkles, Sun, Target, Users, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, BookOpen, Check, CheckCircle2, ChevronRight, CircleDollarSign, ClipboardList, Download, FileSpreadsheet, LockKeyhole, MessageCircle, Moon, Package, Search, Send, Settings, Sparkles, Sun, Target, Users, X, Zap } from "lucide-react";
+
+const EASE = [0.22, 1, 0.36, 1];
 
 const tools = [
   { id: "idea", title: "Idea validation", eyebrow: "01 / Clarity", description: "Pressure-test the idea before you spend a rupee.", icon: Target, color: "sage", fields: ["What are you building?", "Who is it for?", "What painful problem does it solve?", "Why will customers choose you?"] },
@@ -16,17 +20,67 @@ const tools = [
   { id: "finance", title: "Financial tracker", eyebrow: "09 / Numbers", description: "Track revenue, costs and the break-even point.", icon: FileSpreadsheet, color: "gold", fields: ["Expected monthly revenue", "Monthly expenses", "One-time setup costs", "Cash currently available"] },
 ];
 
+const bentoSpans = ["b7", "b5", "b4", "b4", "b4", "b5", "b7", "b6", "b6"];
 const starterDays = ["Write your one-line offer", "Talk to three potential customers", "List five competitors", "Choose a simple starting price", "Create your first WhatsApp status", "Ask for one pre-order", "Review what you learned"];
+const marqueeWords = ["Validate", "Price", "Position", "Plan", "Market", "Launch", "Sell", "Track", "Compound"];
+
+const LogoMark = ({ size = 30 }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <rect width="32" height="32" rx="9" fill="#1E3A8A" />
+    <path d="M9 22.5 L14 17.5 L17.5 20.5 L23 13.5" stroke="#FBBF24" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M17.5 13.5 H23 V19" stroke="#FBBF24" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const MaskedLine = ({ children, delay = 0 }) => (
+  <span className="masked-line">
+    <motion.span initial={{ y: "112%" }} animate={{ y: "0%" }} transition={{ duration: 0.95, delay, ease: EASE }}>{children}</motion.span>
+  </span>
+);
+
+const Reveal = ({ children, delay = 0, y = 30, className }) => (
+  <motion.div className={className} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-70px" }} transition={{ duration: 0.75, delay, ease: EASE }}>{children}</motion.div>
+);
+
+const Marquee = () => (
+  <div className="marquee" aria-hidden="true">
+    <div className="marquee-track">
+      {[0, 1].map((copy) => (
+        <div className="marquee-group" key={copy}>
+          {marqueeWords.map((word) => <span className="marquee-item" key={`${copy}-${word}`}><i className="marquee-diamond" />{word}</span>)}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 function App() {
   const [activeTool, setActiveTool] = useState(null);
   const [unlocked, setUnlocked] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [showDownloads, setShowDownloads] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [dark, setDark] = useState(false);
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
   const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
+  const lenisRef = useRef(null);
+  const heroRef = useRef(null);
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const imgY = useTransform(scrollYProgress, [0, 1], [0, 80]);
+  const noteOneY = useTransform(scrollYProgress, [0, 1], [0, -70]);
+  const noteTwoY = useTransform(scrollYProgress, [0, 1], [0, -130]);
+
+  useEffect(() => {
+    const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+    lenisRef.current = lenis;
+    let frame;
+    const raf = (time) => { lenis.raf(time); frame = requestAnimationFrame(raf); };
+    frame = requestAnimationFrame(raf);
+    return () => { cancelAnimationFrame(frame); lenis.destroy(); };
+  }, []);
 
   useEffect(() => {
     fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace/${workspaceId}`)
@@ -34,6 +88,7 @@ function App() {
       .then((workspace) => {
         setValues(workspace.data?.values || {});
         setDone(workspace.data?.done || []);
+        setUnlocked(Boolean(workspace.data?.unlocked));
       })
       .catch(() => {});
   }, [workspaceId]);
@@ -41,10 +96,62 @@ function App() {
   const active = tools.find((tool) => tool.id === activeTool);
   const progress = Math.round((done.length / 30) * 100);
   const setValue = (key, value) => setValues((current) => ({ ...current, [key]: value }));
-  const saveWorkspace = async () => {
+  const scrollToToolkit = () => (lenisRef.current ? lenisRef.current.scrollTo("#toolkit", { offset: -70 }) : document.getElementById("toolkit").scrollIntoView({ behavior: "smooth" }));
+  const saveWorkspace = async (unlockedState = unlocked) => {
     localStorage.setItem("launchkit-workspace", workspaceId);
-    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, data: { values, done } }) });
+    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, data: { values, done, unlocked: unlockedState } }) });
     if (!response.ok) throw new Error("Workspace save failed");
+  };
+  const loadRazorpay = () => new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+  const startPayment = async () => {
+    setPaying(true);
+    try {
+      const loaded = await loadRazorpay();
+      if (!loaded) throw new Error("Could not load the secure payment window");
+      const orderResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/order`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId }) });
+      if (!orderResponse.ok) {
+        const detail = await orderResponse.json().then((body) => body.detail).catch(() => null);
+        if (orderResponse.status === 503) setShowSettings(true);
+        throw new Error(detail || "Could not start the payment right now — please try again");
+      }
+      const order = await orderResponse.json();
+      const razorpay = new window.Razorpay({
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Launchkit",
+        description: "Small Business Launch Kit — lifetime access",
+        order_id: order.order_id,
+        theme: { color: "#1E3A8A" },
+        modal: { ondismiss: () => setPaying(false) },
+        handler: async (payment) => {
+          try {
+            const verifyResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, ...payment }) });
+            if (!verifyResponse.ok) throw new Error("Verification failed");
+            setUnlocked(true);
+            await saveWorkspace(true);
+            setShowUnlock(false);
+            setPaying(false);
+            setShowSuccess(true);
+          } catch (error) {
+            setPaying(false);
+            toast.error("Payment received but unlock failed — please contact support");
+          }
+        },
+      });
+      razorpay.on("payment.failed", () => { setPaying(false); toast.error("Payment did not go through — please try again"); });
+      razorpay.open();
+    } catch (error) {
+      setPaying(false);
+      toast.error(error.message || "Could not start the payment");
+    }
   };
   const download = (name, content) => {
     const link = document.createElement("a");
@@ -57,46 +164,105 @@ function App() {
 
   return (
     <div className={`app-shell ${dark ? "theme-dark" : ""}`}>
+      <div className="grain" aria-hidden="true" />
       <Toaster position="bottom-right" richColors />
-      <header className="topbar">
-        <a className="brand" href="#top" data-testid="brand-home-link"><span className="brand-mark"><Rocket size={17} /></span><span>Launch<span className="brand-accent">kit</span></span></a>
-        <div className="topbar-right"><span className="demo-pill" data-testid="free-demo-badge"><span className="pulse-dot" /> FREE DEMO</span><button className="icon-button" onClick={() => setDark(!dark)} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button><button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={16} /> Downloads</button><button className="primary-button small" onClick={() => setShowUnlock(true)} data-testid="header-unlock-button">Unlock ₹999 <ArrowRight size={16} /></button></div>
-      </header>
+      <motion.header className="topbar" initial={{ y: -26, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.7, ease: EASE }}>
+        <a className="brand" href="#top" data-testid="brand-home-link"><LogoMark size={29} /><span>Launch<span className="brand-accent">kit</span></span></a>
+        <div className="topbar-right"><span className="demo-pill" data-testid="access-badge"><span className="pulse-dot" /> {unlocked ? "FULL ACCESS" : "FREE DEMO"}</span><button className="icon-button" onClick={() => setShowSettings(true)} data-testid="settings-button" aria-label="Payment settings"><Settings size={17} /></button><button className="icon-button" onClick={() => setDark(!dark)} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button><button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={15} /> Downloads</button>{!unlocked && <button className="primary-button small" onClick={() => setShowUnlock(true)} data-testid="header-unlock-button">Unlock ₹999 <ArrowRight size={15} /></button>}</div>
+      </motion.header>
 
       <main id="top">
-        <section className="hero section-wrap">
-          <div className="hero-copy reveal"><div className="eyebrow"><Sparkles size={14} /> BUILT FOR THE FIRST 30 DAYS</div><h1>Make your business<br /><span>real, not just ready.</span></h1><p className="hero-lede">Nine practical tools to validate your idea, find your price, and get to your first customer — without the overwhelm.</p><div className="hero-actions"><button className="primary-button" onClick={() => document.getElementById("toolkit").scrollIntoView({ behavior: "smooth" })} data-testid="try-demo-button">Try the free demo <ArrowRight size={17} /></button><button className="text-button" onClick={() => setShowDownloads(true)} data-testid="hero-download-button">See what’s inside <ChevronRight size={17} /></button></div><div className="hero-proof"><div className="avatar-stack"><span>R</span><span>A</span><span>M</span><span>+</span></div><span>Made for scrappy founders<br /><b>starting with what they have</b></span></div></div>
-          <div className="hero-visual reveal delay-1"><div className="image-frame"><img src="https://images.unsplash.com/photo-1557804506-669a67965ba0?crop=entropy&cs=srgb&fm=jpg&q=82&w=1000" alt="Founders planning a business together" /><div className="image-label"><span className="label-icon"><Zap size={14} /></span><span><b>YOUR NEXT MOVE</b><br />is clearer than you think</span></div></div><div className="floating-note note-one"><BarChart3 size={16} /><span><b>₹42,500</b><small>monthly potential</small></span></div><div className="floating-note note-two"><CheckCircle2 size={17} color="#059669" /><span><b>Day 07 / 30</b><small>momentum building</small></span></div></div>
+        <section className="hero section-wrap" ref={heroRef}>
+          <div className="hero-copy">
+            <motion.div className="eyebrow" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.05, ease: EASE }}><Sparkles size={14} /> BUILT FOR THE FIRST 30 DAYS</motion.div>
+            <h1><MaskedLine delay={0.12}>Make your</MaskedLine><MaskedLine delay={0.22}>business <em>real,</em></MaskedLine><MaskedLine delay={0.32}>not just ready.</MaskedLine></h1>
+            <motion.p className="hero-lede" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease: EASE }}>Nine practical tools to validate your idea, find your price, and get to your first customer — without the overwhelm.</motion.p>
+            <motion.div className="hero-actions" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease: EASE }}><button className="primary-button" onClick={scrollToToolkit} data-testid="try-demo-button">Try the free demo <ArrowRight size={17} /></button><button className="text-button" onClick={() => setShowDownloads(true)} data-testid="hero-download-button">See what’s inside <ChevronRight size={17} /></button></motion.div>
+            <motion.div className="hero-proof" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.8 }}><div className="avatar-stack"><span>R</span><span>A</span><span>M</span><span>+</span></div><span>Made for scrappy founders<br /><b>starting with what they have</b></span></motion.div>
+          </div>
+          <div className="hero-visual">
+            <div className="spotlight" aria-hidden="true" />
+            <motion.div className="frame-back" initial={{ opacity: 0, rotate: -8, y: 30 }} animate={{ opacity: 1, rotate: -5, y: 0 }} transition={{ duration: 1, delay: 0.55, ease: EASE }}><img src="https://images.unsplash.com/photo-1506784881475-0e408bbca849?crop=entropy&cs=srgb&fm=jpg&q=82&w=700" alt="Business planning sketches and notes" /></motion.div>
+            <motion.div className="image-frame" style={{ y: imgY }} initial={{ opacity: 0, y: 46, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 2 }} transition={{ duration: 1.05, delay: 0.35, ease: EASE }}><img src="https://images.unsplash.com/photo-1557804506-669a67965ba0?crop=entropy&cs=srgb&fm=jpg&q=82&w=1000" alt="Founders planning a business together" /><div className="image-label"><span className="label-icon"><Zap size={14} /></span><span><b>YOUR NEXT MOVE</b><br />is clearer than you think</span></div></motion.div>
+            <motion.div className="floating-note note-one" style={{ y: noteOneY }} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.85, ease: EASE }}><BarChart3 size={16} /><span><b>₹42,500</b><small>monthly potential</small></span></motion.div>
+            <motion.div className="floating-note note-two" style={{ y: noteTwoY }} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 1, ease: EASE }}><CheckCircle2 size={17} color="#059669" /><span><b>Day 07 / 30</b><small>momentum building</small></span></motion.div>
+          </div>
         </section>
 
-        <section className="value-strip"><div><span className="strip-number">01</span><b>Think clearly</b><small>Validate before investing</small></div><div><span className="strip-number">02</span><b>Price confidently</b><small>Know your numbers</small></div><div><span className="strip-number">03</span><b>Launch simply</b><small>One action per day</small></div><div className="strip-last"><span className="strip-number">04</span><b>Sell naturally</b><small>Words that sound like you</small></div></section>
+        <Marquee />
 
-        <section className="toolkit section-wrap" id="toolkit"><div className="section-heading"><div><div className="eyebrow">THE WORKSPACE</div><h2>Your launch, in one place.</h2></div><div className="heading-actions"><div className="progress-wrap"><span>30-day momentum</span><b>{progress}%</b><div className="progress-track"><i style={{ width: `${Math.max(progress, 4)}%` }} /></div></div><button className="outline-button" onClick={exportKit} data-testid="export-kit-button"><Download size={15} /> Export notes</button></div></div>
-          <div className="tool-grid">{tools.map((tool, index) => { const Icon = tool.icon; const isLocked = !unlocked && index > 1; return <button className={`tool-card color-${tool.color} ${isLocked ? "is-locked" : ""}`} key={tool.id} onClick={() => isLocked ? setShowUnlock(true) : setActiveTool(tool.id)} data-testid={`tool-card-${tool.id}`}><div className="tool-card-top"><span className="tool-icon"><Icon size={20} /></span><span className="tool-index">{tool.eyebrow}</span>{isLocked && <LockKeyhole size={16} className="lock-icon" />}</div><h3>{tool.title}</h3><p>{tool.description}</p><span className="open-tool">{isLocked ? "Unlock to open" : "Open tool"} <ArrowRight size={15} /></span></button>; })}</div>
+        <section className="toolkit section-wrap" id="toolkit">
+          <Reveal className="section-heading"><div><div className="eyebrow">THE WORKSPACE</div><h2>Your launch, in one place.</h2></div><div className="heading-actions"><div className="progress-wrap"><span>30-day momentum</span><b data-testid="progress-value">{progress}%</b><div className="progress-track"><motion.i animate={{ width: `${Math.max(progress, 4)}%` }} transition={{ duration: 0.6, ease: EASE }} /></div></div><button className="outline-button" onClick={exportKit} data-testid="export-kit-button"><Download size={15} /> Export notes</button></div></Reveal>
+          <div className="bento-grid">{tools.map((tool, index) => { const Icon = tool.icon; const isLocked = !unlocked && index > 1; return (
+            <motion.button className={`tool-card ${bentoSpans[index]} tone-${tool.color} ${isLocked ? "is-locked" : ""}`} key={tool.id}
+              initial={{ opacity: 0, y: 36 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.65, delay: (index % 3) * 0.09, ease: EASE }}
+              whileHover={isLocked ? {} : { y: -6 }} whileTap={{ scale: 0.985 }}
+              onClick={() => isLocked ? setShowUnlock(true) : setActiveTool(tool.id)} data-testid={`tool-card-${tool.id}`}>
+              <div className="tool-card-top"><span className="tool-icon"><Icon size={20} /></span><span className="tool-index">{tool.eyebrow}</span>{isLocked && <span className="lock-chip"><LockKeyhole size={12} /> Locked</span>}</div>
+              <h3>{tool.title}</h3><p>{tool.description}</p>
+              <span className="open-tool">{isLocked ? "Unlock to open" : "Open tool"} <ArrowUpRight size={15} /></span>
+              {index === 0 && <span className="start-here">Start here</span>}
+            </motion.button>); })}</div>
         </section>
 
-        <section className="callout section-wrap"><div className="callout-copy"><div className="eyebrow light">A LITTLE ACCOUNTABILITY</div><h2>Small moves compound<br />into a real launch.</h2><p>Unlock the complete kit for ₹999 and get lifetime access to every tool, downloadable templates, and your own launch workspace.</p><button className="light-button" onClick={() => setShowUnlock(true)} data-testid="callout-unlock-button">Unlock the full kit <ArrowRight size={17} /></button></div><div className="checklist-preview"><div className="preview-header"><span>THIS WEEK</span><b>3 / 7 complete</b></div>{starterDays.slice(0, 4).map((item, i) => <button key={item} className="preview-item" onClick={() => setDone((current) => current.includes(i) ? current.filter((x) => x !== i) : [...current, i])} data-testid={`preview-task-${i}`}><span className={`check-circle ${done.includes(i) ? "checked" : ""}`}>{done.includes(i) && <Check size={12} />}</span>{item}<ChevronRight size={15} /></button>)}</div></section>
+        <section className="callout section-wrap">
+          <Reveal className="callout-copy"><div className="eyebrow light">A LITTLE ACCOUNTABILITY</div><h2>Small moves compound<br />into a real launch.</h2><p>Unlock the complete kit for ₹999 and get lifetime access to every tool, downloadable templates, and your own launch workspace.</p>{!unlocked && <button className="light-button" onClick={() => setShowUnlock(true)} data-testid="callout-unlock-button">Unlock the full kit <ArrowRight size={17} /></button>}{unlocked && <div className="owned-chip" data-testid="callout-owned-chip"><CheckCircle2 size={16} /> Full kit unlocked — it’s yours for life</div>}</Reveal>
+          <Reveal className="checklist-preview" delay={0.12}><div className="preview-header"><span>THIS WEEK</span><b>{done.filter((d) => d < 7).length} / 7 complete</b></div>{starterDays.slice(0, 4).map((item, i) => <button key={item} className="preview-item" onClick={() => setDone((current) => current.includes(i) ? current.filter((x) => x !== i) : [...current, i])} data-testid={`preview-task-${i}`}><span className={`check-circle ${done.includes(i) ? "checked" : ""}`}>{done.includes(i) && <Check size={12} />}</span>{item}<ChevronRight size={15} /></button>)}</Reveal>
+        </section>
       </main>
-      <footer className="footer section-wrap"><span>© 2025 Launchkit</span><span>Practical tools for imperfect beginnings.</span><span className="footer-mark">Made to move <span>→</span></span></footer>
+      <footer className="footer section-wrap"><div className="footer-word" aria-hidden="true">Launchkit</div><div className="footer-row"><span>© 2025 Launchkit</span><span>Practical tools for imperfect beginnings.</span><span className="footer-mark">Made to move <span>→</span></span></div></footer>
 
-      {active && <ToolModal tool={active} values={values} setValue={setValue} done={done} setDone={setDone} onClose={() => setActiveTool(null)} onUnlock={() => setShowUnlock(true)} download={download} saveWorkspace={saveWorkspace} />}
-      {showUnlock && <UnlockModal onClose={() => setShowUnlock(false)} onUnlock={() => { setUnlocked(true); setShowUnlock(false); toast.success("Demo unlocked — make it yours!"); }} />}
+      {active && <ToolModal tool={active} values={values} setValue={setValue} done={done} setDone={setDone} onClose={() => setActiveTool(null)} download={download} saveWorkspace={saveWorkspace} />}
+      {showUnlock && <UnlockModal onClose={() => !paying && setShowUnlock(false)} onUnlock={startPayment} paying={paying} />}
+      {showSuccess && <SuccessModal onClose={() => setShowSuccess(false)} />}
       {showDownloads && <DownloadModal onClose={() => setShowDownloads(false)} download={download} exportKit={exportKit} />}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
 
-function ToolModal({ tool, values, setValue, done, setDone, onClose, onUnlock, download, saveWorkspace }) {
+const modalCardMotion = { initial: { opacity: 0, y: 30, scale: 0.97 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: 0.4, ease: EASE } };
+
+function ToolModal({ tool, values, setValue, done, setDone, onClose, download, saveWorkspace }) {
   const [calc, setCalc] = useState({ fixed: 15000, unit: 250, sales: 50, margin: 40 });
   const Icon = tool.icon;
   const result = Math.round((Number(calc.fixed) / Number(calc.sales || 1) + Number(calc.unit)) / (1 - Number(calc.margin || 0) / 100));
   const days = Array.from({ length: 30 }, (_, i) => `Day ${String(i + 1).padStart(2, "0")} — ${starterDays[i % starterDays.length]}`);
-  return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><div className="modal-card tool-modal"><div className="modal-head"><div className="modal-title"><span className={`tool-icon color-${tool.color}`}><Icon size={20} /></span><div><span className="eyebrow">{tool.eyebrow}</span><h2>{tool.title}</h2></div></div><button className="icon-button" onClick={onClose} data-testid="close-tool-button"><X size={19} /></button></div><p className="modal-intro">{tool.description} Capture your thinking below — it saves in this workspace.</p>
-    {tool.id === "checklist" ? <div className="day-list">{days.map((day, i) => <label className="day-row" key={day}><input type="checkbox" checked={done.includes(i + 10)} onChange={() => setDone((current) => current.includes(i + 10) ? current.filter((x) => x !== i + 10) : [...current, i + 10])} data-testid={`checklist-day-${i + 1}`} /><span className="check-circle">{done.includes(i + 10) && <Check size={12} />}</span><span>{day}</span></label>)}</div> : tool.id === "pricing" ? <div className="calc-layout"><div className="field-grid">{[["fixed", "Monthly fixed costs", "₹"], ["unit", "Cost to make one sale", "₹"], ["sales", "Target monthly sales", "#"], ["margin", "Desired profit margin", "%"]].map(([key, label, suffix]) => <label className="field" key={key}><span>{label}</span><div className="input-wrap"><b>{suffix}</b><input type="number" value={calc[key]} onChange={(e) => setCalc({ ...calc, [key]: e.target.value })} data-testid={`pricing-${key}-input`} /></div></label>)}</div><div className="result-card"><span>Suggested starting price</span><strong>₹{result.toLocaleString("en-IN")}</strong><small>per sale, with a {calc.margin}% margin</small><div className="result-bar"><i style={{ width: `${Math.min(result / 30, 95)}%` }} /></div></div></div> : <div className="field-stack">{tool.fields.map((field, i) => <label className="field" key={field}><span>{field}</span><textarea rows={i === 0 ? 2 : 3} placeholder="Start writing here..." value={values[`${tool.id}-${i}`] || ""} onChange={(e) => setValue(`${tool.id}-${i}`, e.target.value)} data-testid={`${tool.id}-field-${i}`} /></label>)}</div>}
-    <div className="modal-footer"><button className="text-button" onClick={() => download(`${tool.id}-notes.txt`, `${tool.title}\n\n${JSON.stringify(values, null, 2)}`)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button><button className="primary-button" onClick={async () => { try { await saveWorkspace(); toast.success("Saved to your workspace"); onClose(); } catch (error) { toast.error("Could not save yet — your notes remain on this screen"); } }} data-testid="save-tool-button">Save progress <Check size={16} /></button></div></div></div>;
+  return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}><motion.div className="modal-card tool-modal" {...modalCardMotion}><div className="modal-head"><div className="modal-title"><span className={`tool-icon tone-${tool.color}`}><Icon size={20} /></span><div><span className="eyebrow">{tool.eyebrow}</span><h2>{tool.title}</h2></div></div><button className="icon-button" onClick={onClose} data-testid="close-tool-button"><X size={19} /></button></div><p className="modal-intro">{tool.description} Capture your thinking below — it saves in this workspace.</p>
+    {tool.id === "checklist" ? <div className="day-list">{days.map((day, i) => <label className="day-row" key={day}><input type="checkbox" checked={done.includes(i + 10)} onChange={() => setDone((current) => current.includes(i + 10) ? current.filter((x) => x !== i + 10) : [...current, i + 10])} data-testid={`checklist-day-${i + 1}`} /><span className="check-circle">{done.includes(i + 10) && <Check size={12} />}</span><span>{day}</span></label>)}</div> : tool.id === "pricing" ? <div className="calc-layout"><div className="field-grid">{[["fixed", "Monthly fixed costs", "₹"], ["unit", "Cost to make one sale", "₹"], ["sales", "Target monthly sales", "#"], ["margin", "Desired profit margin", "%"]].map(([key, label, suffix]) => <label className="field" key={key}><span>{label}</span><div className="input-wrap"><b>{suffix}</b><input type="number" value={calc[key]} onChange={(e) => setCalc({ ...calc, [key]: e.target.value })} data-testid={`pricing-${key}-input`} /></div></label>)}</div><div className="result-card"><span>Suggested starting price</span><strong>₹{result.toLocaleString("en-IN")}</strong><small>per sale, with a {calc.margin}% margin</small><div className="result-bar"><motion.i animate={{ width: `${Math.min(result / 30, 95)}%` }} transition={{ duration: 0.5, ease: EASE }} /></div></div></div> : <div className="field-stack">{tool.fields.map((field, i) => <label className="field" key={field}><span>{field}</span><textarea rows={i === 0 ? 2 : 3} placeholder="Start writing here..." value={values[`${tool.id}-${i}`] || ""} onChange={(e) => setValue(`${tool.id}-${i}`, e.target.value)} data-testid={`${tool.id}-field-${i}`} /></label>)}</div>}
+    <div className="modal-footer"><button className="text-button" onClick={() => download(`${tool.id}-notes.txt`, `${tool.title}\n\n${JSON.stringify(values, null, 2)}`)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button><button className="primary-button" onClick={async () => { try { await saveWorkspace(); toast.success("Saved to your workspace"); onClose(); } catch (error) { toast.error("Could not save yet — your notes remain on this screen"); } }} data-testid="save-tool-button">Save progress <Check size={16} /></button></div></motion.div></motion.div>;
 }
 
-function UnlockModal({ onClose, onUnlock }) { return <div className="modal-backdrop"><div className="modal-card unlock-modal"><button className="icon-button close-corner" onClick={onClose} data-testid="close-unlock-button"><X size={19} /></button><div className="unlock-symbol"><Package size={25} /></div><div className="eyebrow">THE COMPLETE WORKSPACE</div><h2>Ready to make it real?</h2><p>Unlock all nine tools, downloadable templates, and a calmer path from “I have an idea” to “I made my first sale.”</p><div className="price-line"><strong>₹999</strong><span>one-time<br />lifetime access</span></div><div className="unlock-benefits"><span><Check size={15} /> All 9 interactive tools</span><span><Check size={15} /> Excel, PDF & text downloads</span><span><Check size={15} /> Your progress saved in one place</span></div><button className="primary-button full" onClick={onUnlock} data-testid="confirm-unlock-button">Unlock the kit <ArrowRight size={17} /></button><small className="placeholder-note">Payment will be connected here later. This button unlocks the demo today.</small></div></div>; }
-function DownloadModal({ onClose, download, exportKit }) { const files = ["Launch Kit workbook", "Pricing calculator", "30-day checklist", "WhatsApp sales scripts"]; return <div className="modal-backdrop"><div className="modal-card download-modal"><div className="modal-head"><div><div className="eyebrow">YOUR RESOURCE SHELF</div><h2>Take it with you.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-download-button"><X size={19} /></button></div><p className="modal-intro">Download starter versions now. Unlock the full kit for every editable template.</p><div className="file-list">{files.map((file, i) => <button className="file-row" key={file} onClick={() => download(`${file.toLowerCase().replaceAll(" ", "-")}.txt`, file)} data-testid={`download-file-${i}`}><span className="file-icon"><FileSpreadsheet size={17} /></span><span>{file}<small>{i === 1 ? "Calculator preview" : "Editable starter template"}</small></span><Download size={16} /></button>)}</div><button className="outline-button full" onClick={exportKit} data-testid="download-all-button"><Download size={16} /> Download all starter files</button></div></div>; }
+function UnlockModal({ onClose, onUnlock, paying }) { return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card unlock-modal" {...modalCardMotion}><button className="icon-button close-corner" onClick={onClose} data-testid="close-unlock-button"><X size={19} /></button><div className="unlock-symbol"><Package size={25} /></div><div className="eyebrow">THE COMPLETE WORKSPACE</div><h2>Ready to make it real?</h2><p>Unlock all nine tools, downloadable templates, and a calmer path from “I have an idea” to “I made my first sale.”</p><div className="price-line"><strong>₹999</strong><span>one-time<br />lifetime access</span></div><div className="unlock-benefits"><span><Check size={15} /> All 9 interactive tools</span><span><Check size={15} /> Excel, PDF & text downloads</span><span><Check size={15} /> Your progress saved in one place</span></div><button className="primary-button full" onClick={onUnlock} disabled={paying} data-testid="confirm-unlock-button">{paying ? "Starting secure payment…" : "Pay ₹999 securely"} <ArrowRight size={17} /></button><small className="pay-note">Secured by Razorpay · UPI, QR, cards, net banking & wallets accepted</small></motion.div></motion.div>; }
+
+function SuccessModal({ onClose }) { return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card unlock-modal" {...modalCardMotion}><motion.div className="unlock-symbol success-symbol" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}><CheckCircle2 size={30} /></motion.div><h2 data-testid="unlock-success-message">You're all set! Your launch kit is unlocked!</h2><p>All nine tools, every template, and your saved workspace are yours — for life.</p><button className="primary-button full" onClick={onClose} data-testid="success-continue-button">Start building <ArrowRight size={17} /></button></motion.div></motion.div>; }
+
+function SettingsModal({ onClose }) {
+  const [keyId, setKeyId] = useState("");
+  const [keySecret, setKeySecret] = useState("");
+  const [status, setStatus] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    fetch(`${process.env.REACT_APP_BACKEND_URL}/api/settings/razorpay/status`).then((response) => response.json()).then(setStatus).catch(() => {});
+  }, []);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/settings/razorpay`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key_id: keyId, key_secret: keySecret }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || "Could not save the keys");
+      setStatus({ configured: true, source: "settings", key_id_preview: `${body.key_id.slice(0, 12)}…` });
+      setKeySecret("");
+      toast.success("Razorpay connected — the ₹999 checkout is live");
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card settings-modal" {...modalCardMotion}><div className="modal-head"><div><div className="eyebrow">PAYMENT SETUP</div><h2>Connect Razorpay.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-settings-button"><X size={19} /></button></div><p className="modal-intro">Paste the Key ID and Key Secret from your Razorpay dashboard (Settings → API Keys). They are stored on your server and never displayed again.</p>{status?.configured && <div className="key-status" data-testid="razorpay-status"><CheckCircle2 size={15} /> Connected via {status.source === "environment" ? "environment variables" : "saved settings"} · {status.key_id_preview}</div>}<div className="field-stack"><label className="field"><span>Razorpay Key ID</span><input type="text" placeholder="rzp_test_…" value={keyId} onChange={(e) => setKeyId(e.target.value)} data-testid="razorpay-key-id-input" /></label><label className="field"><span>Razorpay Key Secret</span><input type="password" placeholder="••••••••••••" value={keySecret} onChange={(e) => setKeySecret(e.target.value)} data-testid="razorpay-key-secret-input" /></label></div><div className="modal-footer"><span className="pay-note" style={{ margin: 0 }}>Use rzp_test_ keys to try a payment without real money.</span><button className="primary-button" onClick={save} disabled={saving || !keyId || !keySecret} data-testid="save-razorpay-settings-button">{saving ? "Checking keys…" : "Save & connect"} <Check size={16} /></button></div></motion.div></motion.div>;
+}
+
+function DownloadModal({ onClose, download, exportKit }) { const files = ["Launch Kit workbook", "Pricing calculator", "30-day checklist", "WhatsApp sales scripts"]; return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card download-modal" {...modalCardMotion}><div className="modal-head"><div><div className="eyebrow">YOUR RESOURCE SHELF</div><h2>Take it with you.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-download-button"><X size={19} /></button></div><p className="modal-intro">Download starter versions now. Unlock the full kit for every editable template.</p><div className="file-list">{files.map((file, i) => <button className="file-row" key={file} onClick={() => download(`${file.toLowerCase().replaceAll(" ", "-")}.txt`, file)} data-testid={`download-file-${i}`}><span className="file-icon"><FileSpreadsheet size={17} /></span><span>{file}<small>{i === 1 ? "Calculator preview" : "Editable starter template"}</small></span><Download size={16} /></button>)}</div><button className="outline-button full" onClick={exportKit} data-testid="download-all-button"><Download size={16} /> Download all starter files</button></motion.div></motion.div>; }
 
 export default App;
