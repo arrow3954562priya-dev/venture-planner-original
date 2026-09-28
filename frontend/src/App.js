@@ -239,7 +239,16 @@ function ToolsPage({ unlocked, progress, done, setDone, values, onOpenTool }) {
   );
 }
 
+const FAQS = [
+  ["What exactly do I get?", "All nine interactive tools, every downloadable PDF and Excel template, and your personal workspace with saved progress — yours for life."],
+  ["Is this a subscription?", "No. You pay ₹199 once and keep the kit forever, including every future improvement."],
+  ["How do I pay?", "However you like — UPI, QR code, cards, net banking or wallets, all through Razorpay's secure checkout."],
+  ["What happens right after I pay?", "Your tools unlock instantly on this device and your progress keeps saving automatically. No waiting, no emails to chase."],
+  ["Can I use it on my phone?", "Yes — the entire kit, from worksheets to the financial tracker, is designed to work beautifully on mobile."],
+];
+
 function UnlockPage({ unlocked, startPayment, paying }) {
+  const [openFaq, setOpenFaq] = useState(0);
   return (
     <section className="unlock-page section-wrap">
       <Reveal className="unlock-panel">
@@ -253,6 +262,16 @@ function UnlockPage({ unlocked, startPayment, paying }) {
         {unlocked ? <div className="owned-chip" data-testid="unlock-owned-chip"><CheckCircle2 size={16} /> Full kit unlocked — it’s yours for life</div> : <button className="primary-button full" onClick={startPayment} disabled={paying} data-testid="confirm-unlock-button">{paying ? "Starting secure payment…" : "Pay ₹199 securely"} <ArrowRight size={17} /></button>}
         <small className="pay-note">Secured by Razorpay · UPI, QR, cards, net banking & wallets accepted</small>
         <div className="trust-row"><span><ShieldCheck size={14} /> Secure checkout</span><span><Zap size={14} /> Instant unlock</span><span><CheckCircle2 size={14} /> Lifetime access</span></div>
+      </Reveal>
+      <Reveal className="faq-panel" delay={0.1}>
+        <div className="eyebrow">GOOD QUESTIONS</div>
+        <h2>Before you decide.</h2>
+        <div className="faq-list">{FAQS.map(([question, answer], i) => (
+          <div className={`faq-item ${openFaq === i ? "open" : ""}`} key={question}>
+            <button className="faq-question" onClick={() => setOpenFaq(openFaq === i ? -1 : i)} data-testid={`faq-question-${i}`}><span>{question}</span><ChevronRight size={16} /></button>
+            {openFaq === i && <motion.p className="faq-answer" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} data-testid={`faq-answer-${i}`}>{answer}</motion.p>}
+          </div>
+        ))}</div>
       </Reveal>
     </section>
   );
