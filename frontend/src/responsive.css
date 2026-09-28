@@ -6,7 +6,7 @@
   .note-two { right: -8px; }
   .bento-grid > .tool-card { grid-column: span 6; }
   .callout { grid-template-columns: 1fr; gap: 44px; padding: 52px 40px; }
-  .section-heading h2, .callout h2 { font-size: 36px; }
+  .section-heading h2, .callout h2 { font-size: 38px; }
 }
 
 @media (max-width: 640px) {
@@ -16,27 +16,30 @@
   .outline-button { padding: 9px 11px; }
   .section-wrap { width: calc(100% - 36px); }
   .hero { padding: 52px 0 70px; gap: 48px; }
-  .hero h1 { font-size: clamp(44px, 13vw, 58px); }
-  .hero-lede { font-size: 14px; }
+  .hero h1 { font-size: clamp(48px, 14vw, 62px); }
+  .hero-lede { font-size: 16px; }
   .hero-actions { align-items: flex-start; flex-direction: column; }
-  .hero-proof { margin-top: 34px; }
-  .floating-note { padding: 9px 11px; font-size: 10px; }
+  .hero-proof { margin-top: 32px; }
+  .quote-bubble { font-size: 13px; padding: 12px 15px; }
+  .floating-note { padding: 9px 11px; font-size: 11px; }
   .note-one { top: -16px; left: 6px; }
   .note-two { bottom: -18px; right: 4px; }
   .marquee { transform: none; padding: 15px 0; }
-  .marquee-item { font-size: 11px; gap: 24px; padding-right: 24px; }
+  .marquee-item { font-size: 12px; gap: 24px; padding-right: 24px; }
   .toolkit { padding: 70px 0 80px; }
   .bento-grid > .tool-card { grid-column: span 12; min-height: 0; }
   .section-heading { margin-bottom: 28px; }
-  .section-heading h2, .callout h2 { font-size: 31px; }
+  .section-heading h2, .callout h2 { font-size: 32px; }
   .heading-actions { width: 100%; justify-content: space-between; }
   .callout { padding: 42px 24px; margin-bottom: 70px; border-radius: 18px; }
+  .callout p { font-size: 14px; }
   .footer-word { font-size: 17vw; }
   .footer-row { flex-wrap: wrap; }
   .footer-row span:nth-child(2) { display: none; }
+  .modal-backdrop { padding: 14px; }
   .modal-card { padding: 26px 20px; }
   .unlock-modal { padding: 36px 22px; }
-  .unlock-modal h2 { font-size: 27px; }
+  .unlock-modal h2 { font-size: 28px; }
   .field-grid { grid-template-columns: 1fr; }
   .modal-footer { align-items: stretch; flex-direction: column-reverse; gap: 12px; }
   .modal-footer .text-button { justify-content: center; }

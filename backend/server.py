@@ -26,7 +26,7 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-KIT_PRICE_PAISE = 99900
+KIT_PRICE_PAISE = 19900
 
 
 # Define Models
