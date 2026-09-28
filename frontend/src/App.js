@@ -66,7 +66,7 @@ function App() {
   const [paying, setPaying] = useState(false);
   const [showDownloads, setShowDownloads] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
   const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
