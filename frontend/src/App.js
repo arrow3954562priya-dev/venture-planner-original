@@ -58,7 +58,7 @@ function Shell() {
   const [paying, setPaying] = useState(false);
   const [showDownloads, setShowDownloads] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(() => localStorage.getItem("launchkit-theme") !== "light");
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
   const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
@@ -161,7 +161,7 @@ function Shell() {
           <NavLink to="/tools" className={({ isActive }) => isActive ? "active" : ""} data-testid="nav-tools-link">Tools</NavLink>
           <NavLink to="/unlock" className={({ isActive }) => isActive ? "active" : ""} data-testid="nav-unlock-link">Unlock</NavLink>
         </nav>
-        <div className="topbar-right"><span className="demo-pill" data-testid="access-badge"><span className="pulse-dot" /> {unlocked ? "FULL ACCESS" : "FREE DEMO"}</span><button className="icon-button" onClick={() => setShowSettings(true)} data-testid="settings-button" aria-label="Payment settings"><Settings size={17} /></button><button className="icon-button" onClick={() => setDark(!dark)} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button><button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={15} /> Downloads</button>{!unlocked && <button className="primary-button small" onClick={() => navigate("/unlock")} data-testid="header-unlock-button">Unlock ₹199 <ArrowRight size={15} /></button>}</div>
+        <div className="topbar-right"><span className="demo-pill" data-testid="access-badge"><span className="pulse-dot" /> {unlocked ? "FULL ACCESS" : "FREE DEMO"}</span><button className="icon-button" onClick={() => setShowSettings(true)} data-testid="settings-button" aria-label="Payment settings"><Settings size={17} /></button><button className="icon-button" onClick={() => setDark((d) => { localStorage.setItem("launchkit-theme", d ? "light" : "dark"); return !d; })} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button><button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={15} /> Downloads</button>{!unlocked && <button className="primary-button small" onClick={() => navigate("/unlock")} data-testid="header-unlock-button">Unlock ₹199 <ArrowRight size={15} /></button>}</div>
       </motion.header>
 
       <main id="top">
