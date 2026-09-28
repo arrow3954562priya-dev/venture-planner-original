@@ -188,7 +188,7 @@
 .unlock-modal h2 { font-size: 36px; margin-top: 10px; }
 .unlock-modal p { color: var(--muted); font-size: 14px; line-height: 1.7; }
 .price-line { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 23px 0; }
-.price-line strong { font: 700 44px Outfit; color: var(--navy); letter-spacing: -.04em; }
+.price-line strong { font: 700 44px Outfit; color: var(--navy); letter-spacing: -.04em; white-space: nowrap; }
 .theme-dark .price-line strong { color: #FBBF24; }
 .price-line span { color: var(--faint); border-left: 1px solid var(--hairline); padding-left: 10px; text-align: left; font: 11px/1.45 'DM Mono'; }
 .unlock-benefits { display: grid; gap: 10px; text-align: left; margin: 20px 0 25px; color: var(--muted); font-size: 13px; }
@@ -253,10 +253,40 @@
 .hero-wide .image-label b { color: #fff; }
 .hero-wide .note-one { top: 12%; left: max(28px, 6%); }
 .hero-wide .note-two { bottom: 14%; right: max(28px, 6%); }
-.pricing { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 44px; }
-.pricing-copy .eyebrow { justify-content: center; }
-.pricing-copy p { margin-left: auto; margin-right: auto; }
-.pricing-copy .quote-bubble { margin: 0 auto; }
-.pricing-card { width: min(520px, 100%); text-align: center; }
-.pricing-card .price-line { justify-content: center; }
-.pricing-card .unlock-benefits { max-width: 330px; margin-left: auto; margin-right: auto; }
+.pricing-card .unlock-benefits { max-width: 330px; }
+
+/* v4 — PDF-modeled worksheets */
+.subhead { font: 700 15px Outfit; letter-spacing: -.01em; color: var(--ink); margin: 26px 0 14px; padding-top: 18px; border-top: 1px solid var(--hairline); }
+.score-list { display: grid; gap: 10px; margin-bottom: 18px; }
+.score-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 14px; }
+.seg-choice { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg-choice button { border: 1px solid var(--field-border); background: transparent; color: var(--muted); border-radius: 99px; padding: 7px 15px; font: 700 11px 'DM Mono'; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.seg-choice button:hover { border-color: var(--amber); color: var(--ink); }
+.seg-choice button.on { background: var(--amber); border-color: var(--amber); color: #0F2B3D; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--hairline); border-radius: 10px; }
+.mini-table { border-collapse: collapse; min-width: 640px; width: 100%; }
+.mini-table th { font: 700 10px 'DM Mono'; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+.mini-table td { padding: 4px 8px; border-bottom: 1px solid var(--hairline); }
+.mini-table tr:last-child td { border-bottom: 0; }
+.mini-input { width: 100%; min-width: 88px; border: 0; background: transparent; color: var(--ink); font: 13px 'Plus Jakarta Sans'; outline: none; padding: 8px 4px; }
+select.mini-input { cursor: pointer; }
+select.mini-input option { color: #101820; }
+.computed-cell { color: var(--sage); font: 700 12px 'DM Mono'; white-space: nowrap; }
+.empty-row { color: var(--faint); font-size: 12px; text-align: center; padding: 18px !important; }
+.add-row { margin-top: 12px; }
+.row-del { width: 28px; height: 28px; color: var(--faint); }
+.row-del:hover { color: #E76F51; }
+.fin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
+.fin-tabs button { border: 1px solid var(--hairline); background: transparent; color: var(--muted); border-radius: 99px; padding: 8px 15px; font: 700 11px 'DM Mono'; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.fin-tabs button.on { background: #FBBF24; color: #0F2B3D; border-color: #FBBF24; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stat-card { background: color-mix(in srgb, var(--paper) 45%, var(--card)); border: 1px solid var(--hairline); border-radius: 12px; padding: 16px; }
+.stat-card span { font: 700 10px 'DM Mono'; text-transform: uppercase; letter-spacing: .09em; color: var(--faint); display: block; }
+.stat-card strong { font: 700 24px Outfit; color: var(--ink); display: block; margin-top: 6px; white-space: nowrap; }
+.pricing-stats { margin-top: 18px; }
+.review-list { display: grid; gap: 8px; }
+.review-row { display: flex; justify-content: space-between; gap: 14px; border: 1px solid var(--hairline); border-radius: 10px; padding: 11px 14px; font-size: 12px; }
+.review-row b { color: var(--ink); font: 700 11px 'DM Mono'; text-transform: uppercase; letter-spacing: .06em; }
+.review-row span { color: var(--muted); }
+.formula-note { background: rgba(217,119,6,.10); border: 1px solid rgba(217,119,6,.28); color: var(--amber); border-radius: 10px; padding: 12px 15px; font-size: 12px; margin-top: 18px; }
+.day-range { color: var(--ink); font: 700 11px 'DM Mono'; margin-right: 8px; }
