@@ -63,3 +63,13 @@
   .unlock-panel h1 { font-size: 32px; }
   .trust-row { flex-wrap: wrap; gap: 12px; }
 }
+
+
+@media (max-width: 640px) {
+  .hero-centered { padding: 56px 0 0; }
+  .hero-wide { margin-top: 48px; }
+  .hero-wide img { height: 320px; }
+  .hero-wide .note-one { top: 6%; left: 10px; }
+  .hero-wide .note-two { bottom: 6%; right: 10px; }
+  .pricing { padding: 30px 0 80px; }
+}

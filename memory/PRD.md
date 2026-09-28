@@ -10,6 +10,9 @@ Build a ₹999 “Small Business Launch Kit” containing an idea validation wor
 - Workspace progress (notes, checklist, unlocked entitlement) is persisted through FastAPI + MongoDB using a browser workspace ID.
 
 ## Implemented
+- Home page rework (2026-09-28): hero content fully center-aligned; hero image is now a full-screen-width cinematic banner (1800w, gradient overlay, floating stat notes, clipped parallax so it never overlaps the ticker); marquee ticker straightened (no rotation); pricing section centered single-column.
+- Real file generation (2026-09-28): downloads are genuine files via jsPDF + SheetJS — worksheet PDFs per tool (with the user's saved answers), pricing calculator and financial tracker as .xlsx, printable 30-day checklist PDF, and a complete workbook PDF with all nine tools. Download center labels each file type.
+- Expanded worksheets (2026-09-28): every question-based tool now has 8 relevant questions (was 4).
 - Multi-page structure (2026-09-28): split the single-page layout into 3 routed pages with react-router-dom — Home (/): hero, marquee, pricing section (₹199 card); Tools (/tools): bento tool grid, progress, export, weekly momentum checklist; Unlock (/unlock): full-page payment panel with trust row. Pill navigation in the header (Home / Tools / Unlock) with active state; locked tool cards route to /unlock; scroll resets to top on page change; shared header/footer/modals.
 - Theme change (2026-09-28): entire app defaults to the unlock section's dark/rich palette (deep teal #0F2B3D base, #14374C panels, amber #FBBF24 CTAs, sage #5EE0A9 accents, light text). The header theme toggle still offers the original light paper theme. The callout section uses a slightly deeper panel with a border so it stays distinct from the page.
 - Price changed from ₹999 to ₹199 everywhere (2026-09-28): backend KIT_PRICE_PAISE=19900, header/unlock/callout/pay-button copy.
