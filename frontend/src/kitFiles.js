@@ -9,28 +9,70 @@ export const parseJSON = (raw, fallback) => {
 
 export function makePdf(title, subtitle, sections, filename) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  let y = 22;
-  const ensureSpace = (needed = 16) => { if (y > 287 - needed) { doc.addPage(); y = 20; } };
-  doc.setFont("helvetica", "bold"); doc.setFontSize(21); doc.setTextColor(15, 43, 61);
-  doc.text(title, 15, y); y += 9;
+  const pageW = 210, margin = 16, contentW = pageW - margin * 2;
+  const INK = [15, 43, 61], AMBER = [217, 119, 6], MUTED = [95, 107, 122], LIGHT = [246, 244, 239];
+  const dateStr = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  let y = 0;
+  let page = 1;
+
+  const header = () => {
+    doc.setFillColor(...INK);
+    doc.rect(0, 0, pageW, 26, "F");
+    doc.setFillColor(...AMBER);
+    doc.rect(0, 26, pageW, 1.2, "F");
+    doc.setFillColor(30, 58, 138);
+    doc.roundedRect(margin, 7, 12, 12, 2.5, 2.5, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(251, 191, 36);
+    doc.text("LK", margin + 3.4, 14.8);
+    doc.setFontSize(13); doc.setTextColor(255, 255, 255);
+    doc.text("Launchkit", margin + 17, 14.5);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(168, 189, 201);
+    doc.text("SMALL BUSINESS LAUNCH KIT", margin + 17, 19.5);
+    doc.text(dateStr, pageW - margin, 14.5, { align: "right" });
+    y = 40;
+  };
+
+  const footer = () => {
+    doc.setDrawColor(220); doc.setLineWidth(0.2);
+    doc.line(margin, 285, pageW - margin, 285);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(150);
+    doc.text("Made with Launchkit — practical tools for imperfect beginnings.", margin, 290);
+    doc.text(`Page ${page}`, pageW - margin, 290, { align: "right" });
+  };
+
+  const ensureSpace = (needed) => {
+    if (y + needed > 276) { footer(); doc.addPage(); page++; header(); }
+  };
+
+  header();
+  doc.setFont("helvetica", "bold"); doc.setFontSize(24); doc.setTextColor(...INK);
+  doc.text(doc.splitTextToSize(title, contentW), margin, y);
+  y += doc.splitTextToSize(title, contentW).length * 9 + 2;
   if (subtitle) {
-    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(110);
-    const lines = doc.splitTextToSize(subtitle, 178);
-    doc.text(lines, 15, y); y += lines.length * 5.2 + 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(...MUTED);
+    const lines = doc.splitTextToSize(subtitle, contentW);
+    doc.text(lines, margin, y); y += lines.length * 5.2 + 2;
   }
+  doc.setDrawColor(...AMBER); doc.setLineWidth(1);
+  doc.line(margin, y, margin + 26, y); y += 10;
+
   sections.forEach((section) => {
-    ensureSpace();
-    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(217, 119, 6);
-    doc.text(doc.splitTextToSize(String(section.label), 178), 15, y);
-    y += doc.splitTextToSize(String(section.label), 178).length * 5.6 + 1.5;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(40);
-    const text = section.value && String(section.value).trim() ? String(section.value) : "—";
-    const lines = doc.splitTextToSize(text, 178);
-    ensureSpace(lines.length * 5.2);
-    doc.text(lines, 15, y); y += lines.length * 5.2 + 5;
+    const label = String(section.label).toUpperCase();
+    const text = section.value && String(section.value).trim() ? String(section.value) : "Not filled in yet";
+    const labelLines = doc.splitTextToSize(label, contentW);
+    const valueLines = doc.splitTextToSize(text, contentW - 10);
+    const boxH = valueLines.length * 5 + 8;
+    ensureSpace(labelLines.length * 5 + boxH + 10);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...AMBER);
+    doc.text(labelLines, margin, y); y += labelLines.length * 5 + 3;
+    doc.setFillColor(...LIGHT); doc.setDrawColor(228, 223, 211); doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y - 4, contentW, boxH, 2, 2, "FD");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(40, 45, 52);
+    doc.text(valueLines, margin + 5, y + 2.5);
+    y += boxH + 6;
   });
-  doc.setFontSize(9); doc.setTextColor(150);
-  doc.text("Made with Launchkit — practical tools for imperfect beginnings.", 15, 292);
+
+  footer();
   doc.save(filename);
 }
 
@@ -198,6 +240,14 @@ export function buildFinanceWorkbook(values) {
   }
   planSheet["!cols"] = planHeader.map(() => ({ wch: 18 }));
   XLSX.utils.book_append_sheet(wb, planSheet, "Monthly Plan");
+
+  const moneyFmt = '"₹"#,##0';
+  const fmtCells = (ws, cells) => cells.forEach((c) => { if (ws[c]) ws[c].z = moneyFmt; });
+  fmtCells(dash, ["B4", "B5", "B6", "B8", "B9"]);
+  fmtCells(salesSheet, Array.from({ length: 200 }, (_, i) => [`F${i + 2}`, `G${i + 2}`]).flat());
+  fmtCells(expenseSheet, Array.from({ length: 200 }, (_, i) => `F${i + 2}`));
+  fmtCells(customerSheet, Array.from({ length: 200 }, (_, i) => `H${i + 2}`));
+  fmtCells(planSheet, Array.from({ length: 12 }, (_, i) => [`B${i + 2}`, `C${i + 2}`, `E${i + 2}`, `F${i + 2}`]).flat());
 
   const readme = XLSX.utils.aoa_to_sheet([
     ["HOW TO USE THIS TRACKER"],
