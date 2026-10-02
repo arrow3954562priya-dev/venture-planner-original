@@ -5,13 +5,14 @@ import Lenis from "lenis";
 import "@/App.css";
 import "@/responsive.css";
 import { Toaster, toast } from "sonner";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, ChevronRight, Download, FileSpreadsheet, LockKeyhole, Moon, Package, Quote, Settings, ShieldCheck, Sparkles, Sun, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, CheckCircle2, ChevronRight, Download, FileSpreadsheet, LockKeyhole, LogIn, LogOut, Moon, Package, Quote, Settings, ShieldCheck, Sparkles, Sun, UserCheck, X, Zap } from "lucide-react";
 import { tools, starterDays, marqueeWords, kitBenefits } from "./kitData";
 import { downloadToolFile, downloadWorkbook, downloadPricingXlsx, downloadChecklistPdf, downloadFinanceXlsx } from "./kitFiles";
 import { ToolBody } from "./components/ToolBody";
+import { analyzeWorkspaceCompletion, CompletionAnalysisCard } from "./components/CompletionAnalysis";
+import { AuthModal } from "./components/AuthModal";
 
 const EASE = [0.22, 1, 0.36, 1];
-const bentoSpans = ["b7", "b5", "b4", "b4", "b4", "b5", "b7", "b6", "b6"];
 
 const LogoMark = ({ size = 30 }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -47,6 +48,14 @@ const Marquee = () => (
   </div>
 );
 
+const FAQS = [
+  ["What exactly do I get?", "All nine interactive tools, every downloadable PDF and Excel template, and your personal workspace with saved progress — yours for life."],
+  ["Is this a subscription?", "No. You pay ₹199 once and keep the kit forever, including every future improvement."],
+  ["How do I pay?", "However you like — UPI, QR code, cards, net banking or wallets, all through Razorpay's secure checkout."],
+  ["What happens right after I pay?", "Your tools unlock instantly and you can link your email to access your workspace from any phone, laptop, or tablet anytime."],
+  ["Can I use it on my phone?", "Yes — the entire kit, from worksheets to the financial tracker, is designed to work beautifully on mobile."],
+];
+
 function App() {
   return <BrowserRouter><Shell /></BrowserRouter>;
 }
@@ -58,10 +67,20 @@ function Shell() {
   const [paying, setPaying] = useState(false);
   const [showDownloads, setShowDownloads] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
   const [dark, setDark] = useState(() => localStorage.getItem("launchkit-theme") !== "light");
   const [values, setValues] = useState({});
   const [done, setDone] = useState([]);
-  const [workspaceId] = useState(() => localStorage.getItem("launchkit-workspace") || crypto.randomUUID());
+  const [workspaceId, setWorkspaceId] = useState(() => {
+    let stored = localStorage.getItem("launchkit-workspace");
+    if (!stored) {
+      stored = crypto.randomUUID();
+      localStorage.setItem("launchkit-workspace", stored);
+    }
+    return stored;
+  });
+  
   const lenisRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -80,13 +99,31 @@ function Shell() {
     else window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // Check user session on mount
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace/${workspaceId}`)
+    fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/me`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.authenticated && res.user) {
+          setCurrentUser(res.user);
+          if (res.user.unlocked) setUnlocked(true);
+          if (res.user.workspace_id) {
+            setWorkspaceId(res.user.workspace_id);
+            localStorage.setItem("launchkit-workspace", res.user.workspace_id);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Hydrate workspace
+  useEffect(() => {
+    fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace/${workspaceId}`, { credentials: "include" })
       .then((response) => response.json())
       .then((workspace) => {
         setValues(workspace.data?.values || {});
         setDone(workspace.data?.done || []);
-        setUnlocked(Boolean(workspace.data?.unlocked));
+        if (workspace.data?.unlocked) setUnlocked(true);
       })
       .catch(() => {});
   }, [workspaceId]);
@@ -94,11 +131,28 @@ function Shell() {
   const active = tools.find((tool) => tool.id === activeTool);
   const progress = Math.round((done.length / 15) * 100);
   const setValue = (key, value) => setValues((current) => ({ ...current, [key]: value }));
+
   const saveWorkspace = async (unlockedState = unlocked) => {
     localStorage.setItem("launchkit-workspace", workspaceId);
-    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, data: { values, done, unlocked: unlockedState } }) });
+    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/workspace`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ workspace_id: workspaceId, data: { values, done, unlocked: unlockedState } })
+    });
     if (!response.ok) throw new Error("Workspace save failed");
   };
+
+  const handleLogout = async () => {
+    try {
+      await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/auth/logout`, { method: "POST", credentials: "include" });
+      setCurrentUser(null);
+      toast.success("Signed out successfully");
+    } catch {
+      toast.error("Logout failed");
+    }
+  };
+
   const loadRazorpay = () => new Promise((resolve) => {
     if (window.Razorpay) return resolve(true);
     const script = document.createElement("script");
@@ -107,12 +161,18 @@ function Shell() {
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
+
   const startPayment = async () => {
     setPaying(true);
     try {
       const loaded = await loadRazorpay();
       if (!loaded) throw new Error("Could not load the secure payment window");
-      const orderResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/order`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId }) });
+      const orderResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ workspace_id: workspaceId })
+      });
       if (!orderResponse.ok) {
         const detail = await orderResponse.json().then((body) => body.detail).catch(() => null);
         if (orderResponse.status === 503) setShowSettings(true);
@@ -130,7 +190,12 @@ function Shell() {
         modal: { ondismiss: () => setPaying(false) },
         handler: async (payment) => {
           try {
-            const verifyResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspace_id: workspaceId, ...payment }) });
+            const verifyResponse = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/payment/verify`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ workspace_id: workspaceId, ...payment })
+            });
             if (!verifyResponse.ok) throw new Error("Verification failed");
             setUnlocked(true);
             await saveWorkspace(true);
@@ -150,6 +215,8 @@ function Shell() {
     }
   };
 
+  const analysis = analyzeWorkspaceCompletion(values);
+
   return (
     <div className={`app-shell ${dark ? "theme-dark" : ""}`}>
       <div className="grain" aria-hidden="true" />
@@ -161,23 +228,60 @@ function Shell() {
           <NavLink to="/tools" className={({ isActive }) => isActive ? "active" : ""} data-testid="nav-tools-link">Tools</NavLink>
           <NavLink to="/unlock" className={({ isActive }) => isActive ? "active" : ""} data-testid="nav-unlock-link">Unlock</NavLink>
         </nav>
-        <div className="topbar-right"><span className="demo-pill" data-testid="access-badge"><span className="pulse-dot" /> {unlocked ? "FULL ACCESS" : "FREE DEMO"}</span><button className="icon-button" onClick={() => setShowSettings(true)} data-testid="settings-button" aria-label="Payment settings"><Settings size={17} /></button><button className="icon-button" onClick={() => setDark((d) => { localStorage.setItem("launchkit-theme", d ? "light" : "dark"); return !d; })} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button><button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={15} /> Downloads</button>{!unlocked && <button className="primary-button small" onClick={() => navigate("/unlock")} data-testid="header-unlock-button">Unlock ₹199 <ArrowRight size={15} /></button>}</div>
+        <div className="topbar-right">
+          <span className="demo-pill" data-testid="access-badge">
+            <span className="pulse-dot" /> {unlocked ? "FULL ACCESS" : "FREE DEMO"}
+          </span>
+
+          {currentUser ? (
+            <div className="user-session-pill" data-testid="user-session-badge">
+              <UserCheck size={14} className="user-active-icon" />
+              <span className="user-email-text">{currentUser.email}</span>
+              <button className="icon-button-subtle" onClick={handleLogout} title="Sign Out" data-testid="logout-button">
+                <LogOut size={14} />
+              </button>
+            </div>
+          ) : (
+            <button className="outline-button small" onClick={() => setShowAuth(true)} data-testid="sign-in-button">
+              <LogIn size={14} /> Sign In
+            </button>
+          )}
+
+          <button className="icon-button" onClick={() => setShowSettings(true)} data-testid="settings-button" aria-label="Payment settings"><Settings size={17} /></button>
+          <button className="icon-button" onClick={() => setDark((d) => { localStorage.setItem("launchkit-theme", d ? "light" : "dark"); return !d; })} data-testid="theme-toggle-button" aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <button className="outline-button" onClick={() => setShowDownloads(true)} data-testid="download-kit-button"><Download size={15} /> Downloads</button>
+          {!unlocked && <button className="primary-button small" onClick={() => navigate("/unlock")} data-testid="header-unlock-button">Unlock ₹199 <ArrowRight size={15} /></button>}
+        </div>
       </motion.header>
 
       <main id="top">
         <Routes>
           <Route path="/" element={<HomePage unlocked={unlocked} />} />
-          <Route path="/tools" element={<ToolsPage unlocked={unlocked} progress={progress} done={done} setDone={setDone} values={values} onOpenTool={setActiveTool} />} />
-          <Route path="/unlock" element={<UnlockPage unlocked={unlocked} startPayment={startPayment} paying={paying} />} />
+          <Route path="/tools" element={<ToolsPage unlocked={unlocked} progress={progress} done={done} setDone={setDone} values={values} onOpenTool={setActiveTool} analysis={analysis} onExportAll={() => downloadWorkbook(values, done)} />} />
+          <Route path="/unlock" element={<UnlockPage unlocked={unlocked} startPayment={startPayment} paying={paying} currentUser={currentUser} onOpenAuth={() => setShowAuth(true)} />} />
           <Route path="*" element={<HomePage unlocked={unlocked} />} />
         </Routes>
       </main>
-      <footer className="footer section-wrap"><div className="footer-word" aria-hidden="true">Launchkit</div><div className="footer-row"><span>© 2025 Launchkit</span><span>Practical tools for imperfect beginnings.</span><span className="footer-mark">Made to move <span>→</span></span></div></footer>
+      <footer className="footer section-wrap"><div className="footer-word" aria-hidden="true">Launchkit</div><div className="footer-row"><span>© 2025 Launchkit</span><span>Practical tools for imperfect beginnings.</span><span className="footer-mark">Made to move</span></div></footer>
 
       {active && <ToolModal tool={active} values={values} setValue={setValue} done={done} setDone={setDone} onClose={() => setActiveTool(null)} saveWorkspace={saveWorkspace} />}
-      {showSuccess && <SuccessModal onClose={() => setShowSuccess(false)} />}
+      {showSuccess && <SuccessModal onClose={() => setShowSuccess(false)} onOpenAuth={() => setShowAuth(true)} currentUser={currentUser} />}
       {showDownloads && <DownloadModal onClose={() => setShowDownloads(false)} values={values} done={done} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showAuth && (
+        <AuthModal
+          onClose={() => setShowAuth(false)}
+          workspaceId={workspaceId}
+          onAuthSuccess={(user) => {
+            setCurrentUser(user);
+            if (user.unlocked) setUnlocked(true);
+            if (user.workspace_id && user.workspace_id !== workspaceId) {
+              setWorkspaceId(user.workspace_id);
+              localStorage.setItem("launchkit-workspace", user.workspace_id);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -220,34 +324,111 @@ function HomePage({ unlocked }) {
   );
 }
 
-function ToolsPage({ unlocked, progress, done, setDone, values, onOpenTool }) {
+function ToolsPage({ unlocked, progress, done, setDone, values, onOpenTool, analysis, onExportAll }) {
   const navigate = useNavigate();
   return (
     <section className="toolkit tools-page section-wrap" id="toolkit">
-      <Reveal className="section-heading"><div><div className="eyebrow">THE WORKSPACE</div><h2>Your launch, in one place.</h2><QuoteBubble quote="An hour of planning saves weeks of doing — your future self will thank you." /></div><div className="heading-actions"><div className="progress-wrap"><span>Launch momentum</span><b data-testid="progress-value">{progress}%</b><div className="progress-track"><motion.i animate={{ width: `${Math.max(progress, 4)}%` }} transition={{ duration: 0.6, ease: EASE }} /></div></div><button className="outline-button" onClick={() => downloadWorkbook(values, done)} data-testid="export-kit-button"><Download size={15} /> Export notes</button></div></Reveal>
-      <div className="bento-grid">{tools.map((tool, index) => { const Icon = tool.icon; const isLocked = !unlocked && index > 1; return (
-        <motion.button className={`tool-card ${bentoSpans[index]} tone-${tool.color} ${isLocked ? "is-locked" : ""}`} key={tool.id}
-          initial={{ opacity: 0, y: 36 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.65, delay: (index % 3) * 0.09, ease: EASE }}
-          whileHover={isLocked ? {} : { y: -6 }} whileTap={{ scale: 0.985 }}
-          onClick={() => isLocked ? navigate("/unlock") : onOpenTool(tool.id)} data-testid={`tool-card-${tool.id}`}>
-          <div className="tool-card-top"><span className="tool-icon"><Icon size={20} /></span><span className="tool-meta">{index === 0 && !isLocked ? <span className="start-here-inline">Start here</span> : <span className="tool-index">{tool.eyebrow}</span>}{isLocked && <span className="lock-chip"><LockKeyhole size={12} /> Locked</span>}</span></div>
-          <h3>{tool.title}</h3><p>{tool.description}</p>
-          <span className="open-tool">{isLocked ? "Unlock to open" : "Open tool"} <ArrowUpRight size={15} /></span>
-        </motion.button>); })}</div>
-      <Reveal className="momentum-panel"><div className="momentum-copy"><div className="eyebrow">A LITTLE ACCOUNTABILITY</div><h3>Small moves compound<br />into a real launch.</h3><p>Tick off this week’s moves — your progress saves to your workspace automatically.</p></div><div className="checklist-preview"><div className="preview-header"><span>THIS WEEK</span><b>{done.filter((d) => d < 7).length} / 7 complete</b></div>{starterDays.map((item, i) => <button key={item} className={`preview-item ${done.includes(i) ? "done" : ""}`} onClick={() => setDone((current) => current.includes(i) ? current.filter((x) => x !== i) : [...current, i])} data-testid={`preview-task-${i}`}><span className={`check-circle ${done.includes(i) ? "checked" : ""}`}>{done.includes(i) && <Check size={12} />}</span>{item}<ChevronRight size={15} /></button>)}<button className="preview-item preview-more" onClick={() => unlocked ? onOpenTool("checklist") : navigate("/unlock")} data-testid="open-checklist-link"><span className="check-circle more-icon"><ChevronRight size={12} /></span>Open the full 30-day checklist<ArrowRight size={15} /></button></div></Reveal>
+      <Reveal className="section-heading">
+        <div>
+          <div className="eyebrow">THE WORKSPACE</div>
+          <h2>Your launch, in one place.</h2>
+          <QuoteBubble quote="An hour of planning saves weeks of doing — your future self will thank you." />
+        </div>
+        <div className="heading-actions">
+          <div className="progress-wrap">
+            <span>Launch momentum</span>
+            <b data-testid="progress-value">{progress}%</b>
+            <div className="progress-track">
+              <motion.i animate={{ width: `${Math.max(progress, 4)}%` }} transition={{ duration: 0.6, ease: EASE }} />
+            </div>
+          </div>
+          <button className="outline-button" onClick={onExportAll} data-testid="export-kit-button">
+            <Download size={15} /> Export notes
+          </button>
+        </div>
+      </Reveal>
+
+      {/* Structured 2-column layout with equal box sizes */}
+      <div className="tools-two-column-grid" data-testid="tools-grid-container">
+        {tools.map((tool, index) => {
+          const Icon = tool.icon;
+          const isLocked = !unlocked && index > 1;
+          return (
+            <motion.button
+              className={`tool-box-card tone-${tool.color} ${isLocked ? "is-locked" : ""}`}
+              key={tool.id}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.55, delay: (index % 2) * 0.1, ease: EASE }}
+              whileHover={isLocked ? {} : { y: -4 }}
+              whileTap={{ scale: 0.985 }}
+              onClick={() => isLocked ? navigate("/unlock") : onOpenTool(tool.id)}
+              data-testid={`tool-card-${tool.id}`}
+            >
+              <div className="tool-card-top">
+                <span className="tool-icon"><Icon size={20} /></span>
+                <span className="tool-meta">
+                  {index === 0 && !isLocked ? (
+                    <span className="start-here-inline">Start here</span>
+                  ) : (
+                    <span className="tool-index">{tool.eyebrow}</span>
+                  )}
+                  {isLocked && <span className="lock-chip"><LockKeyhole size={12} /> Locked</span>}
+                </span>
+              </div>
+              <h3>{tool.title}</h3>
+              <p>{tool.description}</p>
+              <span className="open-tool">
+                {isLocked ? "Unlock to open" : "Open tool"} <ArrowUpRight size={15} />
+              </span>
+            </motion.button>
+          );
+        })}
+      </div>
+
+      {/* Completion Analysis synthesis banner when all 9 tools are filled */}
+      <CompletionAnalysisCard analysis={analysis} onExportAll={onExportAll} />
+
+      <Reveal className="momentum-panel">
+        <div className="momentum-copy">
+          <div className="eyebrow">A LITTLE ACCOUNTABILITY</div>
+          <h3>Small moves compound into a real launch.</h3>
+          <p>Tick off this week’s moves — your progress saves to your workspace automatically.</p>
+        </div>
+        <div className="checklist-preview">
+          <div className="preview-header">
+            <span>THIS WEEK</span>
+            <b>{done.filter((d) => d < 7).length} / 7 complete</b>
+          </div>
+          {starterDays.map((item, i) => (
+            <button
+              key={item}
+              className={`preview-item ${done.includes(i) ? "done" : ""}`}
+              onClick={() => setDone((current) => current.includes(i) ? current.filter((x) => x !== i) : [...current, i])}
+              data-testid={`preview-task-${i}`}
+            >
+              <span className={`check-circle ${done.includes(i) ? "checked" : ""}`}>
+                {done.includes(i) && <Check size={12} />}
+              </span>
+              {item}
+            </button>
+          ))}
+          <button
+            className="preview-item preview-more"
+            onClick={() => unlocked ? onOpenTool("checklist") : navigate("/unlock")}
+            data-testid="open-checklist-link"
+          >
+            <span className="check-circle more-icon"><ChevronRight size={12} /></span>
+            Open the full 30-day checklist
+          </button>
+        </div>
+      </Reveal>
     </section>
   );
 }
 
-const FAQS = [
-  ["What exactly do I get?", "All nine interactive tools, every downloadable PDF and Excel template, and your personal workspace with saved progress — yours for life."],
-  ["Is this a subscription?", "No. You pay ₹199 once and keep the kit forever, including every future improvement."],
-  ["How do I pay?", "However you like — UPI, QR code, cards, net banking or wallets, all through Razorpay's secure checkout."],
-  ["What happens right after I pay?", "Your tools unlock instantly on this device and your progress keeps saving automatically. No waiting, no emails to chase."],
-  ["Can I use it on my phone?", "Yes — the entire kit, from worksheets to the financial tracker, is designed to work beautifully on mobile."],
-];
-
-function UnlockPage({ unlocked, startPayment, paying }) {
+function UnlockPage({ unlocked, startPayment, paying, currentUser, onOpenAuth }) {
   const [openFaq, setOpenFaq] = useState(0);
   return (
     <section className="unlock-page section-wrap">
@@ -259,10 +440,30 @@ function UnlockPage({ unlocked, startPayment, paying }) {
         <QuoteBubble quote="Invest in clarity — the prepared founder moves with confidence." />
         <div className="price-line"><strong>₹199</strong><span>one-time<br />lifetime access</span></div>
         <div className="unlock-benefits">{kitBenefits.map((benefit) => <span key={benefit}><Check size={15} /> {benefit}</span>)}</div>
-        {unlocked ? <div className="owned-chip" data-testid="unlock-owned-chip"><CheckCircle2 size={16} /> Full kit unlocked — it’s yours for life</div> : <button className="primary-button full" onClick={startPayment} disabled={paying} data-testid="confirm-unlock-button">{paying ? "Starting secure payment…" : "Pay ₹199 securely"} <ArrowRight size={17} /></button>}
+        
+        {unlocked ? (
+          <div className="owned-chip" data-testid="unlock-owned-chip">
+            <CheckCircle2 size={16} /> Full kit unlocked — it’s yours for life
+          </div>
+        ) : (
+          <button className="primary-button full" onClick={startPayment} disabled={paying} data-testid="confirm-unlock-button">
+            {paying ? "Starting secure payment…" : "Pay ₹199 securely"} <ArrowRight size={17} />
+          </button>
+        )}
+
+        {!currentUser && (
+          <div className="auth-prompt-row">
+            <span>Want to restore a previous purchase?</span>
+            <button className="text-link" onClick={onOpenAuth} data-testid="unlock-signin-link">
+              Sign In to Your Account
+            </button>
+          </div>
+        )}
+
         <small className="pay-note">Secured by Razorpay · UPI, QR, cards, net banking & wallets accepted</small>
         <div className="trust-row"><span><ShieldCheck size={14} /> Secure checkout</span><span><Zap size={14} /> Instant unlock</span><span><CheckCircle2 size={14} /> Lifetime access</span></div>
       </Reveal>
+
       <Reveal className="faq-panel" delay={0.1}>
         <div className="eyebrow">GOOD QUESTIONS</div>
         <h2>Before you decide.</h2>
@@ -281,12 +482,55 @@ const modalCardMotion = { initial: { opacity: 0, y: 30, scale: 0.97 }, animate: 
 
 function ToolModal({ tool, values, setValue, done, setDone, onClose, saveWorkspace }) {
   const Icon = tool.icon;
-  return <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}><motion.div className="modal-card tool-modal" {...modalCardMotion}><div className="modal-head"><div className="modal-title"><span className={`tool-icon tone-${tool.color}`}><Icon size={20} /></span><div><span className="eyebrow">{tool.eyebrow}</span><h2>{tool.title}</h2></div></div><button className="icon-button" onClick={onClose} data-testid="close-tool-button"><X size={19} /></button></div><p className="modal-intro">{tool.description} Capture your thinking below — it saves in this workspace.</p><QuoteBubble quote={tool.quote} />
-    <ToolBody tool={tool} values={values} setValue={setValue} done={done} setDone={setDone} />
-    <div className="modal-footer"><button className="text-button" onClick={() => downloadToolFile(tool, values, done)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button><button className="primary-button" onClick={async () => { try { await saveWorkspace(); toast.success("Saved to your workspace"); onClose(); } catch (error) { toast.error("Could not save yet — your notes remain on this screen"); } }} data-testid="save-tool-button">Save progress <Check size={16} /></button></div></motion.div></motion.div>;
+  return (
+    <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <motion.div className="modal-card tool-modal" {...modalCardMotion}>
+        <div className="modal-head">
+          <div className="modal-title">
+            <span className={`tool-icon tone-${tool.color}`}><Icon size={20} /></span>
+            <div>
+              <span className="eyebrow">{tool.eyebrow}</span>
+              <h2>{tool.title}</h2>
+            </div>
+          </div>
+          <button className="icon-button" onClick={onClose} data-testid="close-tool-button"><X size={19} /></button>
+        </div>
+        <p className="modal-intro">{tool.description} Capture your thinking below — it saves in this workspace.</p>
+        <QuoteBubble quote={tool.quote} />
+        <ToolBody tool={tool} values={values} setValue={setValue} done={done} setDone={setDone} />
+        <div className="modal-footer">
+          <button className="text-button" onClick={() => downloadToolFile(tool, values, done)} data-testid="download-tool-button"><Download size={15} /> Download this tool</button>
+          <button className="primary-button" onClick={async () => { try { await saveWorkspace(); toast.success("Saved to your workspace"); onClose(); } catch (error) { toast.error("Could not save yet — your notes remain on this screen"); } }} data-testid="save-tool-button">Save progress <Check size={16} /></button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
 }
 
-function SuccessModal({ onClose }) { return <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card unlock-modal" {...modalCardMotion}><motion.div className="unlock-symbol success-symbol" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}><CheckCircle2 size={30} /></motion.div><h2 data-testid="unlock-success-message">You're all set! Your launch kit is unlocked!</h2><QuoteBubble quote="Your plan is in motion — the best time to begin is right now." /><p>All nine tools, every template, and your saved workspace are yours — for life.</p><button className="primary-button full" onClick={onClose} data-testid="success-continue-button">Start building <ArrowRight size={17} /></button></motion.div></motion.div>; }
+function SuccessModal({ onClose, onOpenAuth, currentUser }) {
+  return (
+    <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+      <motion.div className="modal-card unlock-modal" {...modalCardMotion}>
+        <motion.div className="unlock-symbol success-symbol" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}><CheckCircle2 size={30} /></motion.div>
+        <h2 data-testid="unlock-success-message">You're all set! Your launch kit is unlocked!</h2>
+        <QuoteBubble quote="Your plan is in motion — the best time to begin is right now." />
+        <p>All nine tools, every template, and your saved workspace are yours — for life.</p>
+        
+        {!currentUser && (
+          <div className="link-account-box" data-testid="link-account-callout">
+            <strong>Link your email to track progress across logins:</strong>
+            <p>Save your session permanently so you can log in from your phone, tablet, or another computer.</p>
+            <button className="outline-button full" onClick={() => { onClose(); onOpenAuth(); }} data-testid="link-account-button">
+              Create Account & Link Workspace
+            </button>
+          </div>
+        )}
+
+        <button className="primary-button full" onClick={onClose} data-testid="success-continue-button">Start building <ArrowRight size={17} /></button>
+      </motion.div>
+    </motion.div>
+  );
+}
 
 function SettingsModal({ onClose }) {
   const [keyId, setKeyId] = useState("");
@@ -311,7 +555,24 @@ function SettingsModal({ onClose }) {
       setSaving(false);
     }
   };
-  return <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card settings-modal" {...modalCardMotion}><div className="modal-head"><div><div className="eyebrow">PAYMENT SETUP</div><h2>Connect Razorpay.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-settings-button"><X size={19} /></button></div><p className="modal-intro">Paste the Key ID and Key Secret from your Razorpay dashboard (Settings → API Keys). They are stored on your server and never displayed again.</p><QuoteBubble quote="Strong foundations today make tomorrow effortless." />{status?.configured && <div className="key-status" data-testid="razorpay-status"><CheckCircle2 size={15} /> Connected via {status.source === "environment" ? "environment variables" : "saved settings"} · {status.key_id_preview}</div>}<div className="field-stack"><label className="field"><span>Razorpay Key ID</span><input type="text" placeholder="rzp_test_…" value={keyId} onChange={(e) => setKeyId(e.target.value)} data-testid="razorpay-key-id-input" /></label><label className="field"><span>Razorpay Key Secret</span><input type="password" placeholder="••••••••••••" value={keySecret} onChange={(e) => setKeySecret(e.target.value)} data-testid="razorpay-key-secret-input" /></label></div><div className="modal-footer"><span className="pay-note" style={{ margin: 0 }}>Use rzp_test_ keys to try a payment without real money.</span><button className="primary-button" onClick={save} disabled={saving || !keyId || !keySecret} data-testid="save-razorpay-settings-button">{saving ? "Checking keys…" : "Save & connect"} <Check size={16} /></button></div></motion.div></motion.div>;
+  return (
+    <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+      <motion.div className="modal-card settings-modal" {...modalCardMotion}>
+        <div className="modal-head"><div><div className="eyebrow">PAYMENT SETUP</div><h2>Connect Razorpay.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-settings-button"><X size={19} /></button></div>
+        <p className="modal-intro">Paste the Key ID and Key Secret from your Razorpay dashboard (Settings → API Keys). They are stored on your server and never displayed again.</p>
+        <QuoteBubble quote="Strong foundations today make tomorrow effortless." />
+        {status?.configured && <div className="key-status" data-testid="razorpay-status"><CheckCircle2 size={15} /> Connected via {status.source === "environment" ? "environment variables" : "saved settings"} · {status.key_id_preview}</div>}
+        <div className="field-stack">
+          <label className="field"><span>Razorpay Key ID</span><input type="text" placeholder="rzp_test_…" value={keyId} onChange={(e) => setKeyId(e.target.value)} data-testid="razorpay-key-id-input" /></label>
+          <label className="field"><span>Razorpay Key Secret</span><input type="password" placeholder="••••••••••••" value={keySecret} onChange={(e) => setKeySecret(e.target.value)} data-testid="razorpay-key-secret-input" /></label>
+        </div>
+        <div className="modal-footer">
+          <span className="pay-note" style={{ margin: 0 }}>Use rzp_test_ keys to try a payment without real money.</span>
+          <button className="primary-button" onClick={save} disabled={saving || !keyId || !keySecret} data-testid="save-razorpay-settings-button">{saving ? "Checking keys…" : "Save & connect"} <Check size={16} /></button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
 }
 
 function DownloadModal({ onClose, values, done }) {
@@ -322,7 +583,17 @@ function DownloadModal({ onClose, values, done }) {
     { name: "WhatsApp sales scripts", note: "PDF · scripts you can edit", action: () => downloadToolFile(tools.find((t) => t.id === "whatsapp"), values, done) },
     { name: "Financial tracker", note: "Excel · full workbook", action: () => downloadFinanceXlsx(values) },
   ];
-  return <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}><motion.div className="modal-card download-modal" {...modalCardMotion}><div className="modal-head"><div><div className="eyebrow">YOUR RESOURCE SHELF</div><h2>Take it with you.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-download-button"><X size={19} /></button></div><p className="modal-intro">Real PDF and Excel files, generated from your workspace answers.</p><QuoteBubble quote="Take your plan everywhere — preparation travels well." /><div className="file-list">{files.map((file, i) => <button className="file-row" key={file.name} onClick={file.action} data-testid={`download-file-${i}`}><span className="file-icon"><FileSpreadsheet size={17} /></span><span>{file.name}<small>{file.note}</small></span><Download size={16} /></button>)}</div><button className="outline-button full" onClick={() => downloadWorkbook(values, done)} data-testid="download-all-button"><Download size={16} /> Download the complete workbook (PDF)</button></motion.div></motion.div>;
+  return (
+    <motion.div className="modal-backdrop" data-lenis-prevent initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+      <motion.div className="modal-card download-modal" {...modalCardMotion}>
+        <div className="modal-head"><div><div className="eyebrow">YOUR RESOURCE SHELF</div><h2>Take it with you.</h2></div><button className="icon-button" onClick={onClose} data-testid="close-download-button"><X size={19} /></button></div>
+        <p className="modal-intro">Real PDF and Excel files, generated from your workspace answers.</p>
+        <QuoteBubble quote="Take your plan everywhere — preparation travels well." />
+        <div className="file-list">{files.map((file, i) => <button className="file-row" key={file.name} onClick={file.action} data-testid={`download-file-${i}`}><span className="file-icon"><FileSpreadsheet size={17} /></span><span>{file.name}<small>{file.note}</small></span><Download size={16} /></button>)}</div>
+        <button className="outline-button full" onClick={() => downloadWorkbook(values, done)} data-testid="download-all-button"><Download size={16} /> Download the complete workbook (PDF)</button>
+      </motion.div>
+    </motion.div>
+  );
 }
 
 export default App;

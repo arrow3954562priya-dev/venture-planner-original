@@ -79,3 +79,9 @@
   .mini-table { min-width: 560px; }
   .score-row { flex-direction: column; align-items: flex-start; }
 }
+
+@media (max-width: 900px) {
+  .tools-two-column-grid { grid-template-columns: 1fr; }
+  .analysis-grid { grid-template-columns: 1fr; }
+  .analysis-container { padding: 26px 20px; }
+}
