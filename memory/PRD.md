@@ -38,10 +38,10 @@ Build a ₹999 “Small Business Launch Kit” containing an idea validation wor
 - Verified: signature-accept path unlocks + persists, bad signature returns 400, workspace roundtrip, full UI pass at 375/768/1366 px, dark mode, pricing calculator math.
 
 ## KEYS NEEDED FROM USER
-- Razorpay keys never synced into this environment (confirmed via shell env, backend process env, .env files, and the deployer agent). Workaround shipped: the user enters keys in the app's Settings panel (gear icon), where they are validated live and stored server-side. A real ₹999 checkout can only be tested once the user enters their actual keys. Everything else in the payment chain is verified: settings save/reject paths, order endpoint, signature-accept unlock + persistence, bad-signature 400, settings auto-open on 503.
+- 2026-10-03 — User provided their Razorpay LIVE Key ID (`rzp_live_TjKyvwL5SuD4tl`) in chat and confirmed intent to go live. However, the Key Secret pasted in chat arrives to the agent as masked asterisks (chat redacts secrets), so it cannot be applied server-side — attempted save was correctly rejected by Razorpay validation and the DB remains safely on the previous test key.
+- RESOLUTION PATH: the user must enter the live Key ID + Key Secret directly in the app's Settings panel (gear icon in header → "Connect Razorpay"). The panel validates the pair live against the Razorpay API before saving, stores them server-side in MongoDB settings, and never displays them again. This is more secure than chat since the secret travels browser → server only.
+- Razorpay keys never synced into this environment's .env (confirmed earlier). Everything else in the payment chain is verified: settings save/reject paths, order endpoint, signature-accept unlock + persistence, bad-signature 400, settings auto-open on 503.
 
 ## Prioritized backlog
-- P0: User enters real Razorpay keys in Settings → run a full test-mode payment (card 4111 1111 1111 1111).
-- P1: Generate true XLSX/PDF/CSV exports instead of starter text files.
-- P1: Add authenticated accounts so workspaces can be accessed across devices.
+- P0 (BLOCKED ON USER): Enter live keys `rzp_live_TjKyvwL5SuD4tl` + its Key Secret in the in-app Settings panel (gear icon) → Save & connect → then run one real ₹199 payment to confirm the live flow.
 - P2: Add richer financial charts and guided recommendations from completed answers.
